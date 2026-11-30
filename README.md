@@ -200,13 +200,15 @@ node1 turns `Ready`.
 ```bash
 kubectl create namespace flux-system
 kubectl -n flux-system create secret generic sops-age \
-  --from-file=age.agekey=/path/to/age.agekey
+  --from-file=age.agekey=/dev/stdin    # paste the key file, then Ctrl-D
 ```
 
-**6. Summon the Inquisitor.**
+**6. Summon the Inquisitor.** On node1, with the Flux CLI pinned to the version in `clusters/homelab/flux-system/`. Bootstrap asks for a GitHub token with Administration and Contents write access on this repo; it needs that token only once, to register a fresh SSH deploy key, which Flux then uses.
 
 ```bash
-flux bootstrap github \
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+curl -s https://fluxcd.io/install.sh | FLUX_VERSION=2.9.5 bash
+flux bootstrap github --token-auth=false \
   --owner=lyynxxx --repository=k3s-homelab \
   --branch=main --path=clusters/homelab --personal
 ```

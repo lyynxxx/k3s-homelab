@@ -284,12 +284,12 @@ Deeds done:
 - [x] Traefik with the public Gateway (HTTP only for now)
 - [x] cert-manager `v1.21.2` with Let's Encrypt staging and production issuers (HTTP-01)
 - [x] Traefik: 2 replicas on separate nodes; the admin gate on `.201` serves admin routes with the client's real IP, and `.200` answers them with 404
+- [x] The Postern's inner guard: a VPN-only IP allowlist on the admin entrypoint (VPN gets through, anything else gets 403)
 - [x] The k3s scrolls as real files: `config-init.yaml` and `config-server.yaml`
 - [x] The Agama profiles and the L2 announcement policy agree on the network interface name (`ens3`)
 
 Deeds ahead:
 
-- [ ] The Postern's inner guard: an IP allowlist on the admin entrypoint (a Traefik `Middleware`, in its own Kustomization after `traefik`, since the chart brings that CRD)
 - [ ] A DNS-01 issuer with its API token sealed by SOPS, and `decryption:` on the Kustomizations that need it
 - [ ] An HTTPS listener on the Public Gate
 - [ ] **The Trial by Fire:** wipe all three nodes and raise the realm again from this book alone

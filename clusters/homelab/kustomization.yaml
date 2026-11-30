@@ -7,5 +7,6 @@ resources:
   - cilium-config.yaml
   - gateway-api.yaml
   - traefik.yaml
+  - traefik-config.yaml
   - cert-manager.yaml
   - cert-manager-issuers.yaml

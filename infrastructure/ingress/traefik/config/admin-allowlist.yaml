@@ -1,0 +1,13 @@
+# The admin gate's inner guard: only the VPN may reach anything on the admin entrypoint.
+# Attached to the whole entrypoint in ../helmrelease.yaml (traefik-admin-allowlist@kubernetescrd),
+# so every admin route gets it. Matches the connection's source address, which DSR keeps
+# real; no ipStrategy, because X-Forwarded-For can be forged. Rejections get 403.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: admin-allowlist
+  namespace: traefik
+spec:
+  ipAllowList:
+    sourceRange:
+      - 192.168.113.0/24   # VPN

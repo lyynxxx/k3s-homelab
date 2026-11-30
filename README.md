@@ -56,7 +56,7 @@ The dashboards that command the realm open to the Wardens alone, through a small
 | The Herald | [cert-manager](https://cert-manager.io) | Fetches TLS certificates from the Oracle and renews them before they expire. |
 | The Distant Oracle | [Let's Encrypt](https://letsencrypt.org) | Free certificate authority. Grants a certificate to anyone who proves they own the domain. |
 | The Messengers of Chaos | the internet | Everyone and everything that knocks on ports 80/443. |
-| The Wardens | you, from the LAN | The only souls allowed through the Postern. |
+| The Wardens | you, through the VPN (`192.168.113.0/24`) | The only souls allowed through the Postern. |
 
 ---
 
@@ -145,7 +145,7 @@ Both scrolls share the rest of their runes:
 Flux raises the upper circles in a fixed order. Each step waits until the steps it depends on report healthy (`dependsOn` plus `wait: true`).
 
 ```
-cilium ──► cilium-config ──► traefik ──► (apps)
+cilium ──► cilium-config ──► traefik ──► traefik-config ──► (apps)
                                 ▲
 gateway-api ────────────────────┘
 
@@ -158,6 +158,7 @@ cert-manager ──► cert-manager-issuers ──► (apps)
 | `cilium-config` | the IP pool (`.200` to `.219`) and the L2 announcement policy | `cilium`: these are Cilium's own resource types, so they exist only after Cilium runs |
 | `gateway-api` | the Charter: Gateway API CRDs v1.6.1 | nothing |
 | `traefik` | the Gatekeeper and both gates | `gateway-api` for the Charter, `cilium-config` for its IPs |
+| `traefik-config` | the Postern's inner guard: the VPN-only allowlist on the admin entrypoint | `traefik`: `Middleware` is Traefik's own type, installed with its chart |
 | `cert-manager` | the Herald | nothing |
 | `cert-manager-issuers` | the roads to the Oracle, staging and production | `cert-manager`: `ClusterIssuer` is cert-manager's own type |
 | apps | the reason the realm exists | gates and certificates |

@@ -50,6 +50,11 @@ spec:
         expose:
           default: false
           admin: true
+        # VPN-only allowlist (config/admin-allowlist.yaml), in front of every admin route.
+        # Until that Middleware exists, admin routes fail closed (404).
+        http:
+          middlewares:
+            - traefik-admin-allowlist@kubernetescrd
 
     # Public gate: .200, the only address pfSense forwards 80/443 to.
     service:

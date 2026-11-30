@@ -1,0 +1,357 @@
+# k3s-homelab
+
+### *The Chronicle of the Iron Triumvirate*
+
+> *In the grim darkness of the home network, there is only YAML.*
+
+Three iron servers stand in a cold rack. Beyond the walls the internet howls, and its Messengers of Chaos knock day and night: bots, port scanners, crawlers, and once in a while a friend who wants to see your photos. This repository holds the laws that bind those three servers into one Kubernetes realm.
+
+A tireless servant named Flux reads these laws every minute and enforces them. Change something in the realm by hand and Flux puts it back the way the book says. Write a new law, commit it, and within minutes the realm obeys.
+
+This is my second campaign. The first one lies in [`archive/`](archive/), kept for reference and as a warning to the young.
+
+**You don't need to speak Kubernetes to read this.** Every piece of lore comes with a *Plain words* note, and the [Lexicon](#lexicon-for-the-uninitiated) at the end explains the jargon.
+
+---
+
+## The Prophecy
+
+Four oaths bind this realm. Every choice in this book serves one of them.
+
+**I. The Triumvirate shall not fall to a single blade.**
+Three nodes rule as equals. They share one memory, the etcd ledger, and every decision needs two of the three voices.
+
+> *Plain words:* a 3-node k3s cluster where every node is a control-plane server with embedded etcd. Any one node can die and the cluster keeps working.
+
+**II. The Book is the Law.**
+Whatever the realm holds, the book holds first. Burn the realm to the ground and the book raises it again, stone by stone.
+
+> *Plain words:* GitOps. Git is the single source of truth. You should be able to wipe all three nodes and rebuild the same cluster from this repo plus a short runbook.
+
+**III. One Gate for the World.**
+The Messengers of Chaos approach through one gate, and the Gatekeeper sees each Messenger's true face.
+
+> *Plain words:* all public traffic enters through a single IP, `192.168.69.200`, served by Traefik. The firewall forwards ports 80/443 there and nowhere else. Traefik must see the real client IP so it can log and filter by it.
+
+**IV. A Hidden Postern for the Wardens.**
+The dashboards that command the realm open to the Wardens alone, through a small door the Messengers can't reach.
+
+> *Plain words:* admin dashboards live on a separate IP, `192.168.69.201`. The firewall never forwards internet traffic to it, and an IP allowlist guards it from the inside as well.
+
+---
+
+## The Dramatis Personae
+
+| Lore name | Real name | Its duty |
+|---|---|---|
+| The Outer Wall | pfSense (`192.168.69.254`) | Router and firewall. Forwards internet ports 80/443 to the Public Gate. Also holds the Rallying Stone, a virtual IP (`192.168.69.10`) that new nodes use to find the cluster. |
+| The Iron Triumvirate | `node1`, `node2`, `node3` (`.20`, `.21`, `.22`) | Three openSUSE Leap 16 VMs. Each runs the full control plane and also carries workloads. |
+| The Crown | [k3s](https://k3s.io) | A small but complete Kubernetes distribution, shipped as one binary. |
+| The Shared Ledger | embedded etcd | The cluster's database. Every node keeps a copy, and a write needs 2 of 3 nodes to agree. |
+| The Weaver of Veins | [Cilium](https://cilium.io) | Pod networking (the CNI), service load balancing (it replaces kube-proxy), and the LoadBalancer IPs `.200` and `.201`, which it announces on the LAN. |
+| The Unsleeping Inquisitor | [Flux](https://fluxcd.io) | The GitOps engine. Watches this repo and applies it to the cluster. |
+| The Sealed Scrolls | [SOPS](https://github.com/getsops/sops) + [age](https://github.com/FiloSottile/age) | Encrypts secrets so they can live in git. Only you and the cluster hold the key. |
+| The Charter of Gates | [Gateway API](https://gateway-api.sigs.k8s.io) | The Kubernetes standard for describing gates (`Gateway`) and the roads behind them (`HTTPRoute`). |
+| The Gatekeeper | [Traefik](https://traefik.io) | Reverse proxy. Receives traffic at the gates and sends each request down the right road. |
+| The Herald | [cert-manager](https://cert-manager.io) | Fetches TLS certificates from the Oracle and renews them before they expire. |
+| The Distant Oracle | [Let's Encrypt](https://letsencrypt.org) | Free certificate authority. Grants a certificate to anyone who proves they own the domain. |
+| The Messengers of Chaos | the internet | Everyone and everything that knocks on ports 80/443. |
+| The Wardens | you, from the LAN | The only souls allowed through the Postern. |
+
+---
+
+## The Map of the Realm
+
+```
+     THE WILDS (internet)                         THE INNER KEEP (your LAN)
+     Messengers of Chaos                          The Wardens
+             │                                            │
+             │ ports 80/443                               │
+   ┌─────────▼──────────┐                                 │
+   │   THE OUTER WALL   │                                 │
+   │   pfSense  .254    │                                 │
+   │  80/443 ──► .200   │                                 │
+   │ Rallying Stone .10 │                                 │
+   └─────────┬──────────┘                                 │
+             │                                            │
+      192.168.69.200                               192.168.69.201
+      THE PUBLIC GATE                            THE WARDENS' POSTERN
+             │                                            │
+   ┌─────────▼────────────────────────────────────────────▼─────────┐
+   │             TRAEFIK, the Gatekeeper (2-3 soldiers)             │
+   │  Gateway "public" ──► apps     Gateway "admin" ──► dashboards  │
+   └────────────────────────────────┬───────────────────────────────┘
+                                    │  soldiers and apps live on any node
+           ┌────────────────────────┼────────────────────────┐
+      ┌────▼────┐              ┌────▼────┐              ┌────▼────┐
+      │  node1  │              │  node2  │              │  node3  │
+      │   .20   │◄────────────►│   .21   │◄────────────►│   .22   │
+      └─────────┘              └─────────┘              └─────────┘
+          THE IRON TRIUMVIRATE: one shared etcd ledger, 2 of 3 must stand
+```
+
+A Messenger knocks on the Outer Wall. The Wall passes it to `.200`, the Public Gate. Cilium answers for that IP on the LAN and carries the Messenger to a Traefik soldier, who reads the Charter and sends it down the right road to an app. A Warden skips the Wall and walks straight to the Postern at `.201`.
+
+---
+
+## The Three Circles of Creation
+
+The realm rises in three circles. Each circle stands on the one below it.
+
+| Circle | What | Raised by | Written in |
+|---|---|---|---|
+| 0. The Foundation | the OS and k3s | your own hands, once per node | `bootstrap/` |
+| 1. The Veins | Cilium | your hands **once**, then Flux forever | `infrastructure/networking/cilium/` |
+| 2. The Keep and all above | Gateway API, Traefik, cert-manager, apps | Flux alone | `clusters/` and `infrastructure/` |
+
+### The Riddle of the Veins
+
+Flux serves the realm from inside it, as ordinary pods. Pods can't breathe without a network, and the network is Cilium. So Flux can't summon Cilium: Flux can't wake until Cilium already runs.
+
+We break the riddle with **the Oath of Fealty**:
+
+1. You install Cilium by hand on a newborn cluster, with the values file **from this repo** and the chart version **from this repo**.
+2. Later, Flux finds a `HelmRelease` named `cilium` in `kube-system`. A Helm release with that name already lives there, so Flux takes command of it.
+3. Same values and same version mean the handover changes nothing. From that moment Cilium answers to Flux, and you change Cilium through git like everything else.
+
+> *Plain words:* a manual `helm install` bootstraps the CNI, then Flux adopts the existing Helm release. Both read the same `values.yaml`. Flux gets it through a ConfigMap that kustomize generates from that file, so the two installs can never drift apart.
+
+One more seal guards the Weaver. If the `cilium` HelmRelease ever vanished from git, Flux would uninstall Cilium. The network would die, Flux would die with it, and nobody would be left to repair the realm. So the HelmRelease bears the mark `kustomize.toolkit.fluxcd.io/prune: disabled`, and Flux refuses to destroy it.
+
+### The Two Scrolls of the Crown
+
+k3s reads its settings from `/etc/rancher/k3s/config.yaml`. We keep two versions in `bootstrap/2_k3s/`:
+
+- **`config-init.yaml`** carries `cluster-init: true` and founds a brand-new realm. Use it **once in the life of the cluster**, on the very first node.
+- **`config-server.yaml`** carries `server: https://192.168.69.10:6443`, the Rallying Stone. Every other install uses it, a rebuilt node1 included.
+
+Mind the second rule. Rebuild node1 with the init scroll and it founds a second, empty realm beside the first. The Triumvirate splits.
+
+Both scrolls share the rest of their runes:
+
+| Setting | Why |
+|---|---|
+| `flannel-backend: none`, `disable-network-policy: true` | Cilium weaves the network and enforces network policy, so k3s brings none of its own. |
+| `disable-kube-proxy: true` | Cilium handles Service load balancing in eBPF. |
+| `disable: [traefik, servicelb]` | We summon our own Traefik through Flux, and Cilium hands out LoadBalancer IPs. |
+| `cluster-cidr: 10.42.0.0/16`, `service-cidr: 10.43.0.0/16` | k3s defaults, written down because Cilium's routing depends on them. |
+| `selinux: true` | The nodes run SELinux. This flag extends its protection to containers. |
+| `token-file: /etc/rancher/k3s/token` | The join token stays in a file on the node, never in git. |
+| `tls-san: [192.168.69.10]` | The API certificate stays valid when you reach it through the Rallying Stone. |
+
+---
+
+## The Order of Summoning
+
+Flux raises the upper circles in a fixed order. Each step waits until the steps it depends on report healthy (`dependsOn` plus `wait: true`).
+
+```
+cilium ──► cilium-config ──► traefik ──► (apps)
+                                ▲
+gateway-api ────────────────────┘
+
+cert-manager ──► cert-manager-issuers ──► (apps)
+```
+
+| Step | What rises | What it waits for |
+|---|---|---|
+| `cilium` | the Weaver, now under Flux command | nothing, it goes first |
+| `cilium-config` | the IP pool (`.200` to `.219`) and the L2 announcement policy | `cilium`: these are Cilium's own resource types, so they exist only after Cilium runs |
+| `gateway-api` | the Charter: Gateway API CRDs v1.6.1 | nothing |
+| `traefik` | the Gatekeeper and both gates | `gateway-api` for the Charter, `cilium-config` for its IPs |
+| `cert-manager` | the Herald | nothing |
+| `cert-manager-issuers` | the roads to the Oracle, staging and production | `cert-manager`: `ClusterIssuer` is cert-manager's own type |
+| apps | the reason the realm exists | gates and certificates |
+
+---
+
+## The Rites of Raising
+
+The full ritual, from bare metal to a living realm. Some scrolls named here are still being forged; [The Chronicle So Far](#the-chronicle-so-far) tracks which.
+
+**1. Forge the vessels.** Install openSUSE Leap 16 on the three VMs with the Agama profiles in `bootstrap/1_opensuse/`.
+
+**2. Light the first flame.** On node1, copy `config-init.yaml` to `/etc/rancher/k3s/config.yaml`, write the token file, and install the pinned k3s:
+
+```bash
+curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='v1.36.4+k3s1' sh -
+```
+
+`kubectl get nodes` now shows node1 as `NotReady`. Expected: the realm has no veins yet.
+
+**3. Weave the Veins.** On node1, install Cilium with the version and values file from this repo:
+
+```bash
+helm install cilium cilium/cilium \
+  --version 1.20.2 \
+  --namespace kube-system \
+  --kubeconfig /etc/rancher/k3s/k3s.yaml \
+  -f infrastructure/networking/cilium/release/values.yaml
+```
+
+node1 turns `Ready`.
+
+**4. Call the brothers.** On node2 and node3, copy `config-server.yaml` into place, write the token file, and run the same k3s install. They find the realm through the Rallying Stone and join the ledger.
+
+**5. Hand over the seal.** Give the cluster the age private key **before** Flux arrives, so its very first pass can open the Sealed Scrolls. The key comes from your password manager, never from git.
+
+```bash
+kubectl create namespace flux-system
+kubectl -n flux-system create secret generic sops-age \
+  --from-file=age.agekey=/path/to/age.agekey
+```
+
+**6. Summon the Inquisitor.**
+
+```bash
+flux bootstrap github \
+  --owner=lyynxxx --repository=k3s-homelab \
+  --branch=main --path=clusters/homelab --personal
+```
+
+Flux swears in Cilium through the Oath of Fealty, then raises every other circle in order.
+
+**7. Inspect the ranks.**
+
+```bash
+flux get kustomizations          # every row Ready
+flux get hr -n kube-system cilium   # Ready, and the Cilium pods did not restart
+kubectl get svc -n traefik       # EXTERNAL-IP shows .200 and .201
+```
+
+---
+
+## The Wisdom of the Elders
+
+The reasons behind each choice, for the day you doubt them.
+
+**Three servers and zero workers.** etcd needs a majority to write anything. Three members make two a majority, so one may fall. Two nodes would serve you worse than one: lose either and the ledger freezes.
+
+**One Weaver instead of three servants.** Cilium alone does what flannel, kube-proxy and MetalLB did in the first campaign: pod networking, Service load balancing in eBPF, and LoadBalancer IPs announced on the LAN through ARP.
+
+**Native routing, no tunnel.** All three nodes share one LAN (`192.168.69.0/24`), so pod traffic can cross between them as plain packets, without wrapping every packet in a VXLAN cloak. Less overhead, and it unlocks the next choice.
+
+**DSR keeps the Messenger's true face.** The IP `.200` lives on one node at a time, whichever node holds the announcement lease. If the Traefik soldier on duty stands on a different node, Cilium must carry the Messenger across. In the default mode (SNAT) it swaps the Messenger's face for its own node's, and Traefik sees `192.168.69.21` instead of the real visitor. An IP allowlist then turns useless, or worse, lets strangers in. With DSR (Direct Server Return), Cilium carries the Messenger unmasked and the soldier answers the Messenger directly. Cilium can't do DSR through a VXLAN tunnel, and its L2 announcements don't support the other usual trick (`externalTrafficPolicy: Local`). Native routing plus DSR is the road that works.
+
+**The Weaver speaks to its own Crown.** Cilium reaches the Kubernetes API at `127.0.0.1:6444`, the local API port k3s opens on every node. Route it through the Rallying Stone on pfSense instead, and a firewall reboot would cripple the network inside the cluster.
+
+**The Charter of Gates instead of Ingress.** Gateway API is the newer Kubernetes standard, and it lets the gate's owner decide who may build roads to it. A namespace must fly the banner `gateway-access: public` (or `admin`) before its HTTPRoutes can attach to the gate.
+
+**One Gatekeeper, two gates.** Traefik runs 2 or 3 soldiers spread across the nodes, behind two Services. `.200` exposes the public entrypoints and nothing else; `.201` exposes the admin entrypoint and nothing else. A Messenger at `.200` can't reach a dashboard even with a forged hostname, because `.200` has no door to the admin entrypoint.
+
+**DNS-01 for the Postern.** The Oracle grants a certificate after you prove you own the domain. With HTTP-01 the Oracle visits your site over the internet, and the Postern at `.201` stays unreachable by design. With DNS-01 you prove ownership by writing a TXT record through your DNS provider's API. It works for hidden hosts and wildcards alike.
+
+**Sealed Scrolls in plain sight.** Secrets live in files named `*.sops.yaml`. SOPS encrypts only their `data` and `stringData` fields, so the rest stays readable in diffs. Flux keeps the age private key in the `sops-age` Secret. Every Flux `Kustomization` that carries secrets needs its own `decryption:` block; the root one alone doesn't cover its children.
+
+---
+
+## The Laws of the Realm
+
+1. **Change the realm through git.** `kubectl edit` is heresy, and Flux reverts it within ten minutes.
+2. **Pin every version.** Charts, CRDs, k3s, Cilium. A relic of unknown age brings unknown curses.
+3. **Seal before you commit.** A plaintext secret that touched git counts as burned. Rotate it.
+4. **Ask the staging Oracle first.** Let's Encrypt production enforces rate limits, and a broken issuer can lock you out for hours or days. Prove the road works against `letsencrypt-staging`, then switch.
+5. **`cluster-init` happens once.** Every rebuild, node1 included, uses `config-server.yaml`.
+6. **Never remove the Weaver's HelmRelease.** Remove Cilium and you remove the floor Flux stands on.
+7. **Gate listeners use Traefik's inner ports.** A `Gateway` listener names the port Traefik listens on inside its pod: `8000` for web, `8443` for websecure. Traefik matches listener to entrypoint by that number. Write 80 or 443 and the listener matches nothing.
+
+---
+
+## The Chronicle So Far
+
+Deeds done:
+
+- [x] Three nodes forged from the Agama profiles
+- [x] k3s `v1.36.4+k3s1` with embedded etcd on all three nodes
+- [x] Cilium `1.20.2`, installed by hand in VXLAN mode, with the IP pool `.200` to `.219` and L2 announcements
+- [x] Flux `v2.9.5` bootstrapped, with SOPS + age wired into the root Kustomization
+- [x] Gateway API `v1.6.1` CRDs
+- [x] Traefik with the public Gateway (HTTP only for now)
+- [x] cert-manager `v1.21.2` with Let's Encrypt staging and production issuers (HTTP-01)
+
+Deeds ahead:
+
+- [ ] Write the k3s scrolls as real files: `config-init.yaml` and `config-server.yaml`
+- [ ] Make the Agama profiles and the L2 announcement policy agree on the network interface name
+- [ ] Move Cilium's values into git and perform the Oath of Fealty (HelmRelease handoff)
+- [ ] Reweave Cilium: native routing, DSR, API at `127.0.0.1:6444`
+- [ ] Give `cilium-config` its own Flux Kustomization
+- [ ] Traefik: 2 or 3 replicas, the admin Service at `.201`, the admin Gateway
+- [ ] A DNS-01 issuer with its API token sealed by SOPS, and `decryption:` on the Kustomizations that need it
+- [ ] An HTTPS listener on the Public Gate
+- [ ] **The Trial by Fire:** wipe all three nodes and raise the realm again from this book alone
+
+---
+
+## Relics and Their Ages
+
+| Relic | Version | Pinned in |
+|---|---|---|
+| openSUSE Leap | 16 | `bootstrap/1_opensuse/` |
+| k3s | `v1.36.4+k3s1` | `bootstrap/2_k3s/` |
+| Cilium | `1.20.2` | `bootstrap/3_cilium/` (soon `infrastructure/networking/cilium/release/`) |
+| Flux | `v2.9.5` | `clusters/homelab/flux-system/gotk-components.yaml` |
+| Gateway API | `v1.6.1` | `infrastructure/gateway-api/` |
+| Traefik chart | `41.6.0` | `infrastructure/ingress/traefik/helmrelease.yaml` |
+| cert-manager | `v1.21.2` | `infrastructure/cert-manager/controller/repository.yaml` |
+
+---
+
+## The Map of the Archives
+
+```
+.
+├── bootstrap/                Circle 0: done by hand, in order
+│   ├── 1_opensuse/           Agama profiles that forge the three nodes
+│   ├── 2_k3s/                the Crown's scrolls (k3s config)
+│   └── 3_cilium/             how to weave the Veins on a newborn cluster
+├── clusters/homelab/         the Inquisitor's throne: where Flux starts reading
+│   └── flux-system/          Flux's own components and the SOPS wiring
+├── infrastructure/           Circles 1 and 2, one folder per servant
+│   ├── networking/cilium/
+│   ├── gateway-api/
+│   ├── ingress/traefik/
+│   └── cert-manager/
+├── archive/                  the first campaign, kept for reference only
+└── .sops.yaml                which files get sealed, and with which key
+```
+
+---
+
+## Lexicon for the Uninitiated
+
+**Node.** One machine in the cluster. Here: one of the three VMs.
+
+**Pod.** The smallest thing Kubernetes runs: one or more containers sharing a network address.
+
+**Control plane.** The cluster's brain: the API server, the scheduler, and the database. Here every node carries a full copy.
+
+**etcd and quorum.** etcd is the database where Kubernetes stores everything. Quorum means a majority of members must agree before a write counts. 3 members need 2.
+
+**CNI.** Container Network Interface: the plugin that gives pods their addresses and connects them. Here: Cilium.
+
+**kube-proxy.** The standard component that makes Service IPs work. Cilium replaces it with eBPF programs in the kernel.
+
+**Service and LoadBalancer IP.** A Service gives a group of pods one stable address. A `LoadBalancer` Service also gets an IP on your LAN (`.200`, `.201`) that outsiders can reach.
+
+**L2 announcement and ARP.** ARP is how devices on a LAN ask "who has IP X?". Cilium answers for `.200` from one node, so traffic for that IP lands on that node.
+
+**SNAT and DSR.** Two ways to forward traffic to a pod on another node. SNAT replaces the sender's address with the node's, so the pod loses track of who called. DSR (Direct Server Return) keeps the original sender's address, and the pod replies to the sender directly.
+
+**GitOps.** Keep the desired state of the system in git, and let a controller (Flux) make the real system match it.
+
+**Helm chart and HelmRelease.** A Helm chart packages an application for Kubernetes. A `HelmRelease` is a Flux object that says "install this chart, this version, with these values".
+
+**Two kinds of Kustomization.** They share a name and nothing else. `kustomize.config.k8s.io/Kustomization` (a file named `kustomization.yaml`) lists which manifests belong together. `kustomize.toolkit.fluxcd.io/Kustomization` orders Flux to apply a folder from git, with dependencies and health checks.
+
+**CRD.** Custom Resource Definition: teaches Kubernetes a new object type, such as `Gateway` or `ClusterIssuer`.
+
+**Gateway and HTTPRoute.** A `Gateway` is an entry point with listeners (port + protocol). An `HTTPRoute` is a rule that says "requests for this hostname and path go to this Service".
+
+**ACME, HTTP-01 and DNS-01.** ACME is the protocol Let's Encrypt speaks. HTTP-01 proves domain ownership by serving a file over HTTP. DNS-01 proves it by creating a TXT record in DNS.
+
+**SOPS and age.** age is a small, modern encryption tool. SOPS uses it to encrypt selected fields of YAML files, so secrets can sit in git without revealing anything.
+
+---
+
+*May your pods stay Running, your ledger keep quorum, and your certificates renew before the Oracle forgets your name.*

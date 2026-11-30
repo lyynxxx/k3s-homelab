@@ -275,18 +275,18 @@ Deeds done:
 - [x] Three nodes forged from the Agama profiles
 - [x] k3s `v1.36.4+k3s1` with embedded etcd on all three nodes
 - [x] Cilium `1.20.2`, installed by hand in VXLAN mode, with the IP pool `.200` to `.219` and L2 announcements
+- [x] The Oath of Fealty: Flux's HelmRelease adopted the hand-installed Cilium without a restart (values in `infrastructure/networking/cilium/release/`)
+- [x] `cilium-config` has its own Flux Kustomization, and Traefik waits for it
 - [x] Flux `v2.9.5` bootstrapped, with SOPS + age wired into the root Kustomization
 - [x] Gateway API `v1.6.1` CRDs
 - [x] Traefik with the public Gateway (HTTP only for now)
 - [x] cert-manager `v1.21.2` with Let's Encrypt staging and production issuers (HTTP-01)
+- [x] The k3s scrolls as real files: `config-init.yaml` and `config-server.yaml`
+- [x] The Agama profiles and the L2 announcement policy agree on the network interface name (`ens3`)
 
 Deeds ahead:
 
-- [x] Write the k3s scrolls as real files: `config-init.yaml` and `config-server.yaml`
-- [x] Make the Agama profiles and the L2 announcement policy agree on the network interface name (`ens3`)
-- [ ] Perform the Oath of Fealty: Flux's HelmRelease adopts the hand-installed Cilium (values in `infrastructure/networking/cilium/release/`)
 - [ ] Reweave Cilium: native routing, DSR, API at `127.0.0.1:6444`
-- [ ] Give `cilium-config` its own Flux Kustomization
 - [ ] Traefik: 2 or 3 replicas, the admin Service at `.201`, the admin Gateway
 - [ ] A DNS-01 issuer with its API token sealed by SOPS, and `decryption:` on the Kustomizations that need it
 - [ ] An HTTPS listener on the Public Gate

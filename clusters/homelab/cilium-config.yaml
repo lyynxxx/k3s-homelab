@@ -1,0 +1,21 @@
+# Cilium's own resources (LoadBalancer IP pool, L2 announcement policy).
+# Their types only exist once Cilium runs, hence the dependency.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: cilium-config
+  namespace: flux-system
+spec:
+  interval: 10m
+
+  dependsOn:
+    - name: cilium
+
+  path: ./infrastructure/networking/cilium
+  prune: true
+  wait: true
+  timeout: 5m
+
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

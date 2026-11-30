@@ -4,7 +4,7 @@ kind: Kustomization
 resources:
   - flux-system
   - cilium.yaml
-  - ../../infrastructure/networking/cilium
+  - cilium-config.yaml
   - gateway-api.yaml
   - traefik.yaml
   - cert-manager.yaml

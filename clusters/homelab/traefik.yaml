@@ -6,8 +6,10 @@ metadata:
 spec:
   interval: 10m
 
+  # The Gateway API types, and the IP pool that hands Traefik's Service its address.
   dependsOn:
     - name: gateway-api
+    - name: cilium-config
 
   path: ./infrastructure/ingress/traefik
   prune: true

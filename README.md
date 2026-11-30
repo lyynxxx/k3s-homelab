@@ -45,7 +45,7 @@ The dashboards that command the realm open to the Wardens alone, through a small
 | Lore name | Real name | Its duty |
 |---|---|---|
 | The Outer Wall | pfSense (`192.168.69.254`) | Router and firewall. Forwards internet ports 80/443 to the Public Gate. Also holds the Rallying Stone, a virtual IP (`192.168.69.10`) that new nodes use to find the cluster. |
-| The Iron Triumvirate | `node1`, `node2`, `node3` (`.20`, `.21`, `.22`) | Three openSUSE Leap 16 VMs. Each runs the full control plane and also carries workloads. |
+| The Iron Triumvirate | `node1`, `node2`, `node3` (`.20`, `.21`, `.22`) | Three openSUSE Leap 16 VMs. Each runs the full control plane and also carries workloads. A second NIC on the storage bridge (`10.15.15.20`–`.22`) reaches the ZFS host at `10.15.15.1` for iSCSI volumes. |
 | The Crown | [k3s](https://k3s.io) | A small but complete Kubernetes distribution, shipped as one binary. |
 | The Shared Ledger | embedded etcd | The cluster's database. Every node keeps a copy, and a write needs 2 of 3 nodes to agree. |
 | The Weaver of Veins | [Cilium](https://cilium.io) | Pod networking (the CNI), service load balancing (it replaces kube-proxy), and the LoadBalancer IPs `.200` and `.201`, which it announces on the LAN. |
@@ -169,7 +169,7 @@ cert-manager ──► cert-manager-issuers ──► (apps)
 
 The full ritual, from bare metal to a living realm. The repo is public, so nodes fetch every file straight from `https://raw.githubusercontent.com/lyynxxx/k3s-homelab/main/<path>`; below, `$RAW` stands for that prefix.
 
-**1. Forge the vessels.** Boot each VM's openSUSE Leap 16 installer with `inst.auto=$RAW/bootstrap/1_opensuse/k3s1.jsonnet` (`k3s2`, `k3s3` for the brothers). The profile wipes `/dev/vda` first, so a reinstall over an old disk starts clean.
+**1. Forge the vessels.** Each VM gets two NICs: NIC1 on the LAN bridge (`br-ext`), NIC2 on the storage bridge (`br-strg`) with MAC `52:54:00:15:15:20` (node1), `…:21` (node2) or `…:22` (node3). The profile binds the storage address to that MAC, because the second NIC's kernel name depends on its PCI slot. Boot each VM's openSUSE Leap 16 installer with `inst.auto=$RAW/bootstrap/1_opensuse/k3s1.jsonnet` (`k3s2`, `k3s3` for the brothers). The profile wipes `/dev/vda` first, so a reinstall over an old disk starts clean.
 
 **2. Light the first flame.** The join token is forged once in the cluster's life, on your workstation with `openssl rand -hex 32`, and kept in your password manager. On node1, copy `bootstrap/2_k3s/config-init.yaml` to `/etc/rancher/k3s/config.yaml`, write the token file, and install the pinned k3s:
 

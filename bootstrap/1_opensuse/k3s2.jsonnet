@@ -63,10 +63,10 @@
     ]
   },
 
-  // Static LAN address. ens3 is the NIC name on these VMs; the L2 announcement
-  // policy (infrastructure/networking/cilium/) matches the same name.
   "network": {
     "connections": [
+      // NIC1, LAN (br-ext). ens3 is its name on these VMs; the L2 announcement
+      // policy (infrastructure/networking/cilium/) matches the same name.
       {
         "id": "ens3-static",
         "interface": "ens3",
@@ -75,6 +75,17 @@
         "addresses": ["192.168.69.21/24"],
         "gateway4": "192.168.69.254",
         "nameservers": ["192.168.69.254"],
+        "autoconnect": true
+      },
+      // NIC2, storage (br-strg): iSCSI to the ZFS host at 10.15.15.1 only.
+      // Bound by MAC, which is set when the VM is created (its kernel name depends on the PCI slot).
+      // No gateway and no DNS, so the default route and the node's cluster IP stay on the LAN.
+      {
+        "id": "storage",
+        "macAddress": "52:54:00:15:15:21",
+        "method4": "manual",
+        "method6": "disabled",
+        "addresses": ["10.15.15.21/24"],
         "autoconnect": true
       }
     ]

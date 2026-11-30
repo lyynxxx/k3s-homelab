@@ -36,15 +36,16 @@ After it: check `flux get ks` all Ready, .200/.201, the DSR and allowlist tests 
 
 Next, storage (decided: static iSCSI PVs, zvols managed by hand on the host):
 - Host hyve00 (openSUSE 16): br-ext 192.168.69.1, br-strg 10.15.15.1. ZFS parent `issd/k3s-iscsi`.
-- Existing zvol `pg18-infra` (30G) as target `iqn.2026-05.zfs.over.iscsi:k3s.pg18-infra`. It was wide open (gen-acls, no-auth, 0.0.0.0);
-  lockdown commands were given (ACL for cluster initiator `iqn.2026-05.zfs.over.iscsi:k3s-cluster`, CHAP user `k3s`); not confirmed applied.
+- iSCSI runs on the storage bridge (decided): node NIC2 at 10.15.15.20-22, bound by MAC 52:54:00:15:15:20-22 in the profiles.
+  Portal = 10.15.15.1:3260; host firewall: 3260 only from 10.15.15.20-22.
+- Existing zvol `pg18-infra` (30G) as target `iqn.2026-05.zfs.over.iscsi:k3s.pg18-infra`. It was wide open (gen-acls, no-auth, 0.0.0.0).
+  Lockdown: ACL for cluster initiator `iqn.2026-05.zfs.over.iscsi:k3s-cluster`, CHAP user `k3s`, portal moved to 10.15.15.1. Not confirmed applied.
 - PVs set `initiatorName` to that cluster IQN (kubelet clones an iface per volume), `secretRef` with an explicit namespace,
   keys `node.session.auth.username/password`, xfs, Retain, `claimRef` pre-bound.
 - Then: seal the CHAP Secret, `infrastructure/storage/` + its Flux Kustomization, a test pod that moves nodes, and a README "add a volume" procedure.
 
 Open questions for the user:
-- iSCSI over br-ext (.1) or br-strg (10.15.15.1, a second NIC per node)?
-- Host firewall state (`firewall-cmd --state`): restrict 3260 to .20-.22
+- Host firewall state (`firewall-cmd --state`): restrict 3260 to 10.15.15.20-22
 - `pg18-infra`: contents disposable? one shared PostgreSQL 18 for both apps?
 - Vaultwarden host: `vaul.angelhost.eu` or `vault.`? Redmine: `rm.angelhost.eu`; old version and DB?
 

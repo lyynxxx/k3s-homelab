@@ -1,3 +1,6 @@
+// Agama unattended-install profile for one k3s node (openSUSE Leap 16).
+// Jsonnet is JSON plus comments. Boot the installer with inst.auto=<URL of this file>.
+// k3s1/k3s2/k3s3 differ only in hostname and IP address.
 {
   "product": {
     "id": "openSUSE_Leap"
@@ -7,6 +10,7 @@
     "static": "node2.k3s"
   },
 
+  // Placeholder password, replaced after install. SSH login uses the key.
   "root": {
     "hashedPassword": false,
     "password": "changeit",
@@ -19,6 +23,9 @@
     "timezone": "Europe/Budapest"
   },
 
+  // Only what k3s and the bootstrap need. k3s bundles its own containerd, runc,
+  // CNI plugins and iptables, so none of those come from the OS.
+  // onlyRequired skips recommended packages; hard dependencies still get installed.
   "software": {
     "patterns": [
       "minimal_base",
@@ -26,39 +33,40 @@
     ],
     "onlyRequired": true,
     "packages": [
-      "xfsprogs",
-      "openssh",
-      "mc",
-      "lvm2",
-      "kexec-tools",
-      "irqbalance",
+      // Boot and storage tools for the layout below
       "grub2",
-      "dosfstools",
-      "haveged",
-      "chrony",
-      "audit",
-      "htop",
-      "helm",
-      "curl",
-      "tar",
-      "which",
+      "dosfstools",           // EFI system partition
+      "lvm2",
+      "xfsprogs",
+
+      // Base services
+      "NetworkManager",       // applies the static connection below
+      "openssh",              // root login with the key above
+      "chrony",               // etcd needs synced clocks
+
+      // SELinux
+      "container-selinux",    // base for the k3s-selinux policy the k3s installer adds
+      "selinux-autorelabel",  // relabels the filesystem on first boot
+      "audit",                // logs SELinux denials to /var/log/audit (ausearch)
+
+      // Bootstrap
+      "curl",                 // runs the k3s install script
+      "helm",                 // one-time Cilium install
+
+      // Operator tools, not needed by k3s
+      "mc",
       "vim",
-      "iptables",
-      "open-iscsi",
-      "e2fsprogs",
-      "audit-audispd-plugins",
-      "NetworkManager",
-      "container-selinux",
-      "selinux-autorelabel",
-      "checkpolicy"
+      "htop"
     ]
   },
 
+  // Static LAN address. ens3 is the NIC name on these VMs; the L2 announcement
+  // policy (infrastructure/networking/cilium/) matches the same name.
   "network": {
     "connections": [
       {
-        "id": "eth0-static",
-        "interface": "eth0",
+        "id": "ens3-static",
+        "interface": "ens3",
         "method4": "manual",
         "method6": "disabled",
         "addresses": ["192.168.69.21/24"],
@@ -69,12 +77,14 @@
     ]
   },
 
+  // SELinux as the security module; IPv6 off (the cluster is IPv4-only).
   "bootloader": {
     "timeout": 5,
     "stopOnBootMenu": false,
-    "extraKernelParams": "mitigations=auto security=selinux selinux=1 ipv6.disable=1"
+    "extraKernelParams": "security=selinux selinux=1 ipv6.disable=1"
   },
 
+  // Wipes /dev/vda. boot.configure lets Agama add the EFI or BIOS-boot partition.
   "storage": {
     "drives": [
       {
@@ -114,6 +124,7 @@
               "type": "xfs"
             }
           },
+          // Hardening: /home, /tmp, /usr and /var/tmp are separate, with restrictive mount options.
           {
             "name": "home",
             "size": "2 GiB",
@@ -141,9 +152,11 @@
               "mountOptions": ["nodev", "noatime"]
             }
           },
+          // Holds the kubelet's data (/var/lib/kubelet, including emptyDir volumes) and pod logs
+          // (/var/log/pods). If it fills up, the kubelet evicts pods.
           {
             "name": "var",
-            "size": "5 GiB",
+            "size": "8 GiB",
             "filesystem": {
               "path": "/var",
               "type": "xfs",
@@ -152,13 +165,14 @@
           },
           {
             "name": "vartmp",
-            "size": "5 GiB",
+            "size": "2 GiB",
             "filesystem": {
               "path": "/var/tmp",
               "type": "xfs",
               "mountOptions": ["nodev", "nosuid", "noexec"]
             }
           },
+          // k3s data (container images, etcd) takes the rest of the disk.
           {
             "name": "k3s",
             "size": { "min": "30 GiB" },
@@ -176,30 +190,42 @@
     }
   },
 
+  // init scripts run once, on the first boot of the installed system.
   "scripts": {
     "init": [
       {
         "name": "setup-services.sh",
-        "content": "#!/bin/bash\nsystemctl enable --now chronyd\nsystemctl enable --now haveged\nsystemctl enable --now irqbalance\nsystemctl enable --now iscsid\nsystemctl enable --now auditd\n"
+        "content": |||
+          #!/bin/bash
+          systemctl enable --now chronyd auditd
+        |||
       },
       {
         "name": "setup-issue.sh",
-        "content": "#!/bin/bash\ncat > /etc/issue << 'EOF'\n*********************************************\n*  Authorized access only!                  *\n*  Unauthorized use is prohibited and will  *\n*  be prosecuted!                           *\n*********************************************\nEOF\n"
-      },
-      {
-        "name": "setup-sysctl.sh",
-        "content": "#!/bin/bash\ncat > /etc/sysctl.d/99-k3s.conf << 'EOF'\nnet.ipv4.ip_forward = 1\nnet.bridge.bridge-nf-call-iptables = 1\nnet.bridge.bridge-nf-call-ip6tables = 1\nEOF\nsysctl --system\n"
+        "content": |||
+          #!/bin/bash
+          cat > /etc/issue << 'EOF'
+          *********************************************
+          *  Authorized access only!                  *
+          *  Unauthorized use is prohibited and will  *
+          *  be prosecuted!                           *
+          *********************************************
+          EOF
+        |||
       }
     ]
   },
 
+  // Hungarian NTP pool for chrony.
   "files": [
     {
       "destination": "/etc/chrony.d/ntp-hu.conf",
-      "content": "server 0.hu.pool.ntp.org iburst\nserver 1.hu.pool.ntp.org iburst\nserver 2.hu.pool.ntp.org iburst\nserver 3.hu.pool.ntp.org iburst\n",
-      "permissions": "0644",
-      "user": "root",
-      "group": "root"
+      "content": |||
+        server 0.hu.pool.ntp.org iburst
+        server 1.hu.pool.ntp.org iburst
+        server 2.hu.pool.ntp.org iburst
+        server 3.hu.pool.ntp.org iburst
+      |||
     }
   ]
 }

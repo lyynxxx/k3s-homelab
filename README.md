@@ -134,7 +134,6 @@ Both scrolls share the rest of their runes:
 | `flannel-backend: none`, `disable-network-policy: true` | Cilium weaves the network and enforces network policy, so k3s brings none of its own. |
 | `disable-kube-proxy: true` | Cilium handles Service load balancing in eBPF. |
 | `disable: [traefik, servicelb]` | We summon our own Traefik through Flux, and Cilium hands out LoadBalancer IPs. |
-| `cluster-cidr: 10.42.0.0/16`, `service-cidr: 10.43.0.0/16` | k3s defaults, written down because Cilium's routing depends on them. |
 | `selinux: true` | The nodes run SELinux. This flag extends its protection to containers. |
 | `token-file: /etc/rancher/k3s/token` | The join token stays in a file on the node, never in git. |
 | `tls-san: [192.168.69.10]` | The API certificate stays valid when you reach it through the Rallying Stone. |
@@ -171,22 +170,25 @@ The full ritual, from bare metal to a living realm. Some scrolls named here are 
 
 **1. Forge the vessels.** Install openSUSE Leap 16 on the three VMs with the Agama profiles in `bootstrap/1_opensuse/`.
 
-**2. Light the first flame.** On node1, copy `config-init.yaml` to `/etc/rancher/k3s/config.yaml`, write the token file, and install the pinned k3s:
+**2. Light the first flame.** The join token is forged once in the cluster's life, on your workstation with `openssl rand -hex 32`, and kept in your password manager. On node1, copy `bootstrap/2_k3s/config-init.yaml` to `/etc/rancher/k3s/config.yaml`, write the token file, and install the pinned k3s:
 
 ```bash
+mkdir -p /etc/rancher/k3s
+(umask 077; echo 'THE_TOKEN' > /etc/rancher/k3s/token)
 curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='v1.36.4+k3s1' sh -
 ```
 
 `kubectl get nodes` now shows node1 as `NotReady`. Expected: the realm has no veins yet.
 
-**3. Weave the Veins.** On node1, install Cilium with the version and values file from this repo:
+**3. Weave the Veins.** On node1, install Cilium with the version and values file (`bootstrap/3_cilium/values.yaml`) from this repo:
 
 ```bash
+helm repo add cilium https://helm.cilium.io/
 helm install cilium cilium/cilium \
   --version 1.20.2 \
   --namespace kube-system \
   --kubeconfig /etc/rancher/k3s/k3s.yaml \
-  -f infrastructure/networking/cilium/release/values.yaml
+  -f values.yaml
 ```
 
 node1 turns `Ready`.
@@ -271,9 +273,9 @@ Deeds done:
 
 Deeds ahead:
 
-- [ ] Write the k3s scrolls as real files: `config-init.yaml` and `config-server.yaml`
-- [ ] Make the Agama profiles and the L2 announcement policy agree on the network interface name
-- [ ] Move Cilium's values into git and perform the Oath of Fealty (HelmRelease handoff)
+- [x] Write the k3s scrolls as real files: `config-init.yaml` and `config-server.yaml`
+- [x] Make the Agama profiles and the L2 announcement policy agree on the network interface name (`ens3`)
+- [ ] Move Cilium's values (`bootstrap/3_cilium/values.yaml`) to `infrastructure/networking/cilium/release/` and perform the Oath of Fealty (HelmRelease handoff)
 - [ ] Reweave Cilium: native routing, DSR, API at `127.0.0.1:6444`
 - [ ] Give `cilium-config` its own Flux Kustomization
 - [ ] Traefik: 2 or 3 replicas, the admin Service at `.201`, the admin Gateway

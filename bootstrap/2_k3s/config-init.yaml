@@ -1,0 +1,28 @@
+# k3s config that FOUNDS a new cluster. Use it once in the cluster's life, on node1.
+# Every later install, a rebuilt node1 included, uses config-server.yaml;
+# otherwise node1 starts a second, empty cluster.
+# Install as /etc/rancher/k3s/config.yaml (README: The Rites of Raising, step 2).
+
+# Start embedded etcd as a brand-new cluster.
+cluster-init: true
+
+# Join secret shared by all servers. Lives on the nodes and in the password manager, never in git.
+token-file: /etc/rancher/k3s/token
+
+# Make the API certificate valid for the pfSense VIP in front of the three servers.
+tls-san:
+  - 192.168.69.10
+
+# Cilium replaces flannel, the network policy controller and kube-proxy.
+# Keep these identical on every server.
+flannel-backend: none
+disable-network-policy: true
+disable-kube-proxy: true
+
+# Traefik comes from Flux; Cilium assigns LoadBalancer IPs instead of servicelb.
+disable:
+  - traefik
+  - servicelb
+
+# Run containers under SELinux (the k3s installer adds the k3s-selinux policy).
+selinux: true

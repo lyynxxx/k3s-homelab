@@ -1,0 +1,24 @@
+# Cilium Helm values for the one-time manual install, chart 1.20.2
+# (README: The Rites of Raising, step 3).
+# Must match the running release: Flux will later adopt it with these same values.
+
+# Pod IPs come from the PodCIDR k3s assigns to each node.
+ipam:
+  mode: kubernetes
+
+# Pod traffic between nodes is VXLAN-encapsulated.
+routingMode: tunnel
+tunnelProtocol: vxlan
+
+# eBPF replaces kube-proxy (disabled in the k3s config).
+kubeProxyReplacement: true
+
+# Without kube-proxy, Cilium can't reach the API through its Service IP,
+# so it uses the pfSense VIP.
+k8sServiceHost: "192.168.69.10"
+k8sServicePort: "6443"
+
+# Answer ARP for LoadBalancer IPs from the pool (.200-.219).
+# Needed by infrastructure/networking/cilium/l2-announcement-policy.yaml.
+l2announcements:
+  enabled: true

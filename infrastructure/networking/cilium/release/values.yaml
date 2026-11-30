@@ -7,19 +7,33 @@
 ipam:
   mode: kubernetes
 
-# Pod traffic between nodes is VXLAN-encapsulated.
-routingMode: tunnel
-tunnelProtocol: vxlan
+# Native routing: all nodes share one LAN, so pod traffic crosses it unwrapped.
+routingMode: native
+# The k3s default cluster-cidr. Pod traffic leaving this range is masqueraded to the node IP.
+ipv4NativeRoutingCIDR: 10.42.0.0/16
+# Each node routes the other nodes' pod CIDRs straight over the LAN.
+autoDirectNodeRoutes: true
 
 # eBPF replaces kube-proxy (disabled in the k3s config).
 kubeProxyReplacement: true
 
-# Without kube-proxy, Cilium can't reach the API through its Service IP,
-# so it uses the pfSense VIP.
-k8sServiceHost: "192.168.69.10"
-k8sServicePort: "6443"
+# Direct Server Return: the backend's node answers the client itself, so services
+# (Traefik) see the real client IP.
+loadBalancer:
+  mode: dsr
+  dsrDispatch: opt   # service info travels in an IPv4 option; works only with native routing
+
+# Without kube-proxy, Cilium can't reach the API through its Service IP. Every node is a
+# k3s server, so each talks to its own local kube-apiserver; no dependency on pfSense.
+k8sServiceHost: "127.0.0.1"
+k8sServicePort: "6444"
 
 # Answer ARP for LoadBalancer IPs from the pool (.200-.219).
 # Needed by infrastructure/networking/cilium/l2-announcement-policy.yaml.
 l2announcements:
   enabled: true
+
+# Restart the agents and operator when this config changes, so changes from git take effect.
+rollOutCiliumPods: true
+operator:
+  rollOutPods: true

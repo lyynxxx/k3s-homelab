@@ -207,7 +207,14 @@ kubectl -n flux-system create secret generic sops-age \
 
 ```bash
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+
+# Install the Flux CLI (its installer unpacks a tarball, hence tar)
+command -v tar || zypper -n in tar
 curl -s https://fluxcd.io/install.sh | FLUX_VERSION=2.9.5 bash
+flux --version        # 2.9.5
+flux check --pre
+
+# Bootstrap (asks for the GitHub token)
 flux bootstrap github --token-auth=false \
   --owner=lyynxxx --repository=k3s-homelab \
   --branch=main --path=clusters/homelab --personal

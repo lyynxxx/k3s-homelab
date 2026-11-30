@@ -1,0 +1,53 @@
+# k3s-homelab
+
+3-node HA k3s (embedded etcd) on openSUSE Leap 16 VMs, run by Flux from this repo.
+README.md is the design and the rebuild runbook ("The Rites of Raising"): lore headings, plain-words notes.
+
+## Layout
+- `bootstrap/` by hand: Agama profiles `1_opensuse/k3sN.jsonnet`, k3s configs `2_k3s/`
+- `clusters/homelab/` Flux entrypoint, one Flux Kustomization per layer
+- `infrastructure/` cilium (`release/` = HelmRelease + values), gateway-api, ingress/traefik (`config/` = Middleware), cert-manager
+- `archive/` first attempt, reference only, never deployed
+
+## Run / verify
+This machine (buildvm) has no route to the cluster LAN: the user runs cluster commands on node1 and pastes the output.
+- kustomize: `mise exec kustomize@5 -- kustomize build <dir>`
+- Helm render: `podman run --rm --entrypoint sh docker.io/alpine/helm:latest -c 'helm repo add …; helm template …'`
+- Schemas: `podman run --rm ghcr.io/yannh/kubeconform:latest -strict -summary` plus the datreeio CRDs-catalog schema location
+- Agama profiles: `uv run --no-project --with jsonnet python -I -c 'import sys,_jsonnet; print(_jsonnet.evaluate_file(sys.argv[1]))' <file>`
+- Secrets: `gitleaks git --staged`; sops via `mise exec sops@3` (sealing needs only the public key in `.sops.yaml`)
+
+## Conventions
+- A push to `main` is a deploy (Flux syncs it). Branch, validate, squash-merge, push; get the user's OK before risky pushes.
+- Pin every version. Secrets only as `*.sops.yaml` (README: Sealing a Scroll).
+- CRD types that arrive with a chart go in a separate Flux Kustomization with `dependsOn` (pattern: cilium-config, traefik-config).
+- Gateway listeners use Traefik's inner ports: 8000 web, 8443 websecure, 8001 admin.
+
+## Status (2026-12-01)
+Done and verified on the live cluster:
+- Fresh nodes from the trimmed Jsonnet profiles; k3s v1.36.4 with SELinux; Flux v2.9.5 with SOPS (age key `age17hph…`)
+- Cilium 1.20.2 adopted by Flux; native routing + DSR (real client IP proven), API at 127.0.0.1:6444
+- Traefik ×2; public gate .200, admin gate .201 with a VPN-only allowlist (192.168.113.0/24)
+- cert-manager DNS-01 via DigitalOcean (token sealed); staging certificate issued
+- `open-iscsi` back in the profiles (`iscsid` enabled at first boot)
+
+In progress: the user is rebuilding all three nodes from the README alone (Trial by Fire).
+After it: check `flux get ks` all Ready, .200/.201, the DSR and allowlist tests (see git log), then tick Trial by Fire.
+
+Next, storage (decided: static iSCSI PVs, zvols managed by hand on the host):
+- Host hyve00 (openSUSE 16): br-ext 192.168.69.1, br-strg 10.15.15.1. ZFS parent `issd/k3s-iscsi`.
+- Existing zvol `pg18-infra` (30G) as target `iqn.2026-05.zfs.over.iscsi:k3s.pg18-infra`. It was wide open (gen-acls, no-auth, 0.0.0.0);
+  lockdown commands were given (ACL for cluster initiator `iqn.2026-05.zfs.over.iscsi:k3s-cluster`, CHAP user `k3s`); not confirmed applied.
+- PVs set `initiatorName` to that cluster IQN (kubelet clones an iface per volume), `secretRef` with an explicit namespace,
+  keys `node.session.auth.username/password`, xfs, Retain, `claimRef` pre-bound.
+- Then: seal the CHAP Secret, `infrastructure/storage/` + its Flux Kustomization, a test pod that moves nodes, and a README "add a volume" procedure.
+
+Open questions for the user:
+- iSCSI over br-ext (.1) or br-strg (10.15.15.1, a second NIC per node)?
+- Host firewall state (`firewall-cmd --state`): restrict 3260 to .20-.22
+- `pg18-infra`: contents disposable? one shared PostgreSQL 18 for both apps?
+- Vaultwarden host: `vaul.angelhost.eu` or `vault.`? Redmine: `rm.angelhost.eu`; old version and DB?
+
+Later: Vaultwarden brings the first HTTPS listener (cert-manager `config.gatewayAPI.enabled`, Gateway annotation staging-first,
+one listener per app since Traefik v3.7 has no ListenerSet, web→websecure redirect, README "Adding an app"); the Redmine
+upgrade; admin-gate HTTPS; Flux 2.10.1 via `flux install --export`; revoke the bootstrap PAT.

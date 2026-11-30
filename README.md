@@ -167,16 +167,19 @@ cert-manager ──► cert-manager-issuers ──► (apps)
 
 ## The Rites of Raising
 
-The full ritual, from bare metal to a living realm. Some scrolls named here are still being forged; [The Chronicle So Far](#the-chronicle-so-far) tracks which.
+The full ritual, from bare metal to a living realm. The repo is public, so nodes fetch every file straight from `https://raw.githubusercontent.com/lyynxxx/k3s-homelab/main/<path>`; below, `$RAW` stands for that prefix.
 
-**1. Forge the vessels.** Install openSUSE Leap 16 on the three VMs with the Agama profiles in `bootstrap/1_opensuse/`.
+**1. Forge the vessels.** Boot each VM's openSUSE Leap 16 installer with `inst.auto=$RAW/bootstrap/1_opensuse/k3s1.jsonnet` (`k3s2`, `k3s3` for the brothers). The profile wipes `/dev/vda` first, so a reinstall over an old disk starts clean.
 
 **2. Light the first flame.** The join token is forged once in the cluster's life, on your workstation with `openssl rand -hex 32`, and kept in your password manager. On node1, copy `bootstrap/2_k3s/config-init.yaml` to `/etc/rancher/k3s/config.yaml`, write the token file, and install the pinned k3s:
 
 ```bash
+RAW=https://raw.githubusercontent.com/lyynxxx/k3s-homelab/main
 mkdir -p /etc/rancher/k3s
+curl -sfL $RAW/bootstrap/2_k3s/config-init.yaml -o /etc/rancher/k3s/config.yaml
 (umask 077; echo 'THE_TOKEN' > /etc/rancher/k3s/token)
 curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='v1.36.4+k3s1' sh -
+rpm -q k3s-selinux     # the installer added the SELinux policy
 ```
 
 `kubectl get nodes` now shows node1 as `NotReady`. Expected: the realm has no veins yet.
@@ -184,6 +187,8 @@ curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='v1.36.4+k3s1' sh -
 **3. Weave the Veins.** On node1, install Cilium with the version and values file (`infrastructure/networking/cilium/release/values.yaml`) from this repo:
 
 ```bash
+RAW=https://raw.githubusercontent.com/lyynxxx/k3s-homelab/main
+curl -sfL $RAW/infrastructure/networking/cilium/release/values.yaml -o values.yaml
 helm repo add cilium https://helm.cilium.io/
 helm install cilium cilium/cilium \
   --version 1.20.2 \
@@ -194,9 +199,17 @@ helm install cilium cilium/cilium \
 
 node1 turns `Ready`.
 
-**4. Call the brothers.** On node2 and node3, copy `config-server.yaml` into place, write the token file, and run the same k3s install. They find the realm through the Rallying Stone and join the ledger.
+**4. Call the brothers.** On node2, then node3, **one at a time** (wait for `Ready` before the next: etcd adds one member at a time). The same as step 2, with `config-server.yaml` and the same token. They find the realm through the Rallying Stone and join the ledger. Cilium follows them on its own.
 
-**5. Hand over the seal.** Give the cluster the age private key **before** Flux arrives, so its very first pass can open the Sealed Scrolls. The key comes from your password manager, never from git.
+```bash
+RAW=https://raw.githubusercontent.com/lyynxxx/k3s-homelab/main
+mkdir -p /etc/rancher/k3s
+curl -sfL $RAW/bootstrap/2_k3s/config-server.yaml -o /etc/rancher/k3s/config.yaml
+(umask 077; echo 'THE_TOKEN' > /etc/rancher/k3s/token)
+curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='v1.36.4+k3s1' sh -
+```
+
+**5. Hand over the seal.** Give the cluster the age private key **before** Flux arrives, so its very first pass can open the Sealed Scrolls. The key comes from your password manager, never from git. Use **the same key** whose public half is in `.sops.yaml`: every `*.sops.yaml` in the repo is sealed for it. A new key means re-sealing each of them first ([Sealing a Scroll](#sealing-a-scroll)), or Flux can't open them.
 
 ```bash
 kubectl create namespace flux-system
@@ -204,7 +217,7 @@ kubectl -n flux-system create secret generic sops-age \
   --from-file=age.agekey=/dev/stdin    # paste the key file, then Ctrl-D
 ```
 
-**6. Summon the Inquisitor.** On node1, with the Flux CLI pinned to the version in `clusters/homelab/flux-system/`. Bootstrap asks for a GitHub token with Administration and Contents write access on this repo; it needs that token only once, to register a fresh SSH deploy key, which Flux then uses.
+**6. Summon the Inquisitor.** On node1, with the Flux CLI pinned to the version in `clusters/homelab/flux-system/`. Bootstrap asks for a GitHub token with Administration and Contents write access on this repo; it needs that token only once, to register a fresh SSH deploy key, which Flux then uses. Delete the previous cluster's deploy key in the repo settings first, and revoke the token once bootstrap succeeds.
 
 ```bash
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml

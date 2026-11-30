@@ -1,0 +1,23 @@
+# The admin gate (.201): only namespaces labelled gateway-access=admin may attach routes.
+# Port 8001 is Traefik's admin entrypoint, the only port on the traefik-admin Service.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: admin
+  namespace: traefik
+spec:
+  gatewayClassName: traefik
+
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 8001
+
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              gateway-access: admin
+        kinds:
+          - kind: HTTPRoute

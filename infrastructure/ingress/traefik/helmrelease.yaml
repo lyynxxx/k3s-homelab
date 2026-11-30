@@ -17,15 +17,50 @@ spec:
       interval: 12h
 
   values:
+    # Two pods on different nodes; a node drain takes at most one of them.
+    deployment:
+      replicas: 2
+    topologySpreadConstraints:
+      - labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: traefik
+        maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+    podDisruptionBudget:
+      enabled: true
+      maxUnavailable: 1
+
     providers:
       kubernetesGateway:
         enabled: true
 
+    # The chart's own Gateway stays off; ours are public-gateway.yaml and admin-gateway.yaml.
     gateway:
       enabled: false
 
+    # Entrypoints: web (8000) and websecure (8443) are the chart defaults, exposed on the
+    # default Service. admin (8001) is exposed only on the admin Service. Gateway listeners
+    # name these inner ports (README: The Laws of the Realm, 7).
+    ports:
+      admin:
+        port: 8001
+        exposedPort: 80
+        protocol: TCP
+        expose:
+          default: false
+          admin: true
+
+    # Public gate: .200, the only address pfSense forwards 80/443 to.
     service:
       annotations:
         lbipam.cilium.io/ips: "192.168.69.200"
       spec:
         type: LoadBalancer
+      # Admin gate: .201 (Service traefik-admin), never forwarded from the internet.
+      additionalServices:
+        admin:
+          annotations:
+            lbipam.cilium.io/ips: "192.168.69.201"
+          spec:
+            type: LoadBalancer

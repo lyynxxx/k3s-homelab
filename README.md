@@ -264,7 +264,7 @@ The reasons behind each choice, for the day you doubt them.
 4. **Ask the staging Oracle first.** Let's Encrypt production enforces rate limits, and a broken issuer can lock you out for hours or days. Prove the road works against `letsencrypt-staging`, then switch.
 5. **`cluster-init` happens once.** Every rebuild, node1 included, uses `config-server.yaml`.
 6. **Never remove the Weaver's HelmRelease.** Remove Cilium and you remove the floor Flux stands on.
-7. **Gate listeners use Traefik's inner ports.** A `Gateway` listener names the port Traefik listens on inside its pod: `8000` for web, `8443` for websecure. Traefik matches listener to entrypoint by that number. Write 80 or 443 and the listener matches nothing.
+7. **Gate listeners use Traefik's inner ports.** A `Gateway` listener names the port Traefik listens on inside its pod: `8000` for web, `8443` for websecure, `8001` for admin. Traefik matches listener to entrypoint by that number. Write 80 or 443 and the listener matches nothing.
 
 ---
 
@@ -274,7 +274,8 @@ Deeds done:
 
 - [x] Three nodes forged from the Agama profiles
 - [x] k3s `v1.36.4+k3s1` with embedded etcd on all three nodes
-- [x] Cilium `1.20.2`, installed by hand in VXLAN mode, with the IP pool `.200` to `.219` and L2 announcements
+- [x] Cilium `1.20.2` with the IP pool `.200` to `.219` and L2 announcements
+- [x] Cilium rewoven: native routing, DSR (a test Service saw the real client IP on every request), API at `127.0.0.1:6444`
 - [x] The Oath of Fealty: Flux's HelmRelease adopted the hand-installed Cilium without a restart (values in `infrastructure/networking/cilium/release/`)
 - [x] `cilium-config` has its own Flux Kustomization, and Traefik waits for it
 - [x] Flux `v2.9.5` bootstrapped, with SOPS + age wired into the root Kustomization
@@ -286,8 +287,8 @@ Deeds done:
 
 Deeds ahead:
 
-- [ ] Reweave Cilium: native routing, DSR, API at `127.0.0.1:6444`
-- [ ] Traefik: 2 or 3 replicas, the admin Service at `.201`, the admin Gateway
+- [ ] Traefik: 2 replicas, the admin Service at `.201`, the admin Gateway
+- [ ] The Postern's inner guard: an IP allowlist on the admin entrypoint (a Traefik `Middleware`, in its own Kustomization after `traefik`, since the chart brings that CRD)
 - [ ] A DNS-01 issuer with its API token sealed by SOPS, and `decryption:` on the Kustomizations that need it
 - [ ] An HTTPS listener on the Public Gate
 - [ ] **The Trial by Fire:** wipe all three nodes and raise the realm again from this book alone

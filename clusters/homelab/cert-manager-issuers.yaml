@@ -15,5 +15,11 @@ spec:
   dependsOn:
     - name: cert-manager
 
+  # Decrypts digitalocean-dns.sops.yaml with the age key in the sops-age Secret.
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+
   wait: true
   timeout: 5m

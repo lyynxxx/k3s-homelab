@@ -257,6 +257,43 @@ The reasons behind each choice, for the day you doubt them.
 
 ---
 
+## Sealing a Scroll
+
+How a secret gets into git, with the DigitalOcean token for DNS-01 as the worked example. You need `sops` 3.9 or newer and a clone of this repo. Sealing uses only the public key in `.sops.yaml`; the age private key stays in your password manager.
+
+The DigitalOcean token needs just the `domain` read and write scopes. Its Secret lives in `cert-manager` because ClusterIssuers look up their secrets in that namespace.
+
+**1. Seal it.** From the repo root. The token goes from your keyboard straight into the encrypted file, so the plaintext never touches the disk or your shell history.
+
+```bash
+read -rsp 'DigitalOcean token: ' DO_TOKEN; echo
+sops encrypt --filename-override infrastructure/cert-manager/issuers/digitalocean-dns.sops.yaml \
+  > infrastructure/cert-manager/issuers/digitalocean-dns.sops.yaml <<EOF
+apiVersion: v1
+kind: Secret
+metadata:
+  name: digitalocean-dns
+  namespace: cert-manager
+stringData:
+  access-token: "${DO_TOKEN}"
+EOF
+unset DO_TOKEN
+```
+
+sops reads the manifest from stdin. `--filename-override` tells it which `.sops.yaml` rule applies: the name ends in `.sops.yaml`, so `stringData` gets encrypted for the age key listed there.
+
+**2. Check the seal.** The value must read `ENC[AES256_GCM,…]`, and the `recipient` must be the age key from `.sops.yaml`:
+
+```bash
+grep -E 'access-token|recipient' infrastructure/cert-manager/issuers/digitalocean-dns.sops.yaml
+```
+
+**3. Wire it.** List the file in its folder's `kustomization.yaml`. The Flux `Kustomization` that applies the folder needs a `decryption:` block, as `clusters/homelab/cert-manager-issuers.yaml` has; Flux decrypts with the `sops-age` Secret on the way into the cluster.
+
+**Rotating** is the same rite: seal the new value over the old file, commit, then revoke the old token at the provider. Reading a sealed file back needs the private key: `SOPS_AGE_KEY_FILE=/path/to/age.agekey sops decrypt <file>`.
+
+---
+
 ## The Laws of the Realm
 
 1. **Change the realm through git.** `kubectl edit` is heresy, and Flux reverts it within ten minutes.

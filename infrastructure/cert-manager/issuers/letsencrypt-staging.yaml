@@ -11,7 +11,12 @@ spec:
     privateKeySecretRef:
       name: letsencrypt-staging-account-key
 
+    # DNS-01: prove ownership with a TXT record written through DigitalOcean's API.
+    # Works for any hostname, including admin hosts the internet can't reach.
+    # Token: digitalocean-dns.sops.yaml (README: Sealing a Scroll).
     solvers:
-      - http01:
-          ingress:
-            ingressClassName: traefik
+      - dns01:
+          digitalocean:
+            tokenSecretRef:
+              name: digitalocean-dns
+              key: access-token

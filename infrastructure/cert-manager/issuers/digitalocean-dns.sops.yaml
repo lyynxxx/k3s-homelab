@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: digitalocean-dns
+    namespace: cert-manager
+stringData:
+    access-token: ENC[AES256_GCM,data:9YdDiws1iPDU3p9A51TDlkanCaUddztd96RWPIUaNduBwJbpJ+KL4zKq0oqssyAiz+wbd07B/f7AvwS4fqSQKplG37KeX40=,iv:ZHdgvf+b+dwe34aba76qecIasstkus+ojOatIRRjetA=,tag:mxQBPthlrOweEuxGCLF5TQ==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSB3a1pRQitia1dSbm1TWVh0
+            Y0I3SXpzd0dPbTBJc0NZa0lIcXY5WmFJM1RBCmdpbE5PTlhKVmNGOVN3Z1hQUFRQ
+            d3B0eGR3UitPdnR0Zko5VHpFVXZjNWMKLS0tIFU2aVhVZ0pIYU9NVlJGV3E0UUxO
+            SEhjN3Z6bU1yMUFVcXlsQVowTVNqaGMKi/UxlPlEvUBtp6sBNaAyQCWQssl5dcpY
+            P0Pe5Zk6JLytKP61MSzfOPh0oydquQLVPcOQ808wm+vqZEZBEtUk9A==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age17hphgxd2rppzy0akwc5zyfhds627gfgykuar59spuc4zppmr94zqq9c4d3
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-11-30T22:49:10Z"
+    mac: ENC[AES256_GCM,data:zEF/Tsfnn/MFzA5h9PJWXrc7Q+QpGglVqK9ZZDpPVY8Wn8viJXiYTOpWQ7tj7jbdi3bfl2wSKwDAsyjOqtVcJFXSR7ndoKeznA3TouIya76qvV2RxRsgelGQjIeOL/HwhaJKAB45rNEsiIG4Blgwu8b/x9nctLD3any+S5gn2VY=,iv:7E6YgQv4d4yhJt4rKJMO1IoFIK6s6kQEZ/jkim/ZYjo=,tag:KxmhuuuaGlmiI5sA+k3Hag==,type:str]
+    version: 3.13.3

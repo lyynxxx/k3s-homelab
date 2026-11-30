@@ -190,8 +190,27 @@
     }
   },
 
-  // init scripts run once, on the first boot of the installed system.
   "scripts": {
+    // pre scripts run before Agama scans the disks. Wiping here makes a reinstall
+    // start from a blank disk, like a fresh VM. (Agama's in-place teardown of the
+    // old LVM hung once on a reinstall.)
+    "pre": [
+      {
+        "name": "wipe-disk.sh",
+        "content": |||
+          #!/bin/bash
+          # Release old LVM volumes, then erase each partition's signatures and the partition table.
+          vgchange -an
+          for part in /dev/vda?*; do
+            [ -b "$part" ] && wipefs -a "$part"
+          done
+          wipefs -a /dev/vda
+          udevadm settle
+        |||
+      }
+    ],
+
+    // init scripts run once, on the first boot of the installed system.
     "init": [
       {
         "name": "setup-services.sh",

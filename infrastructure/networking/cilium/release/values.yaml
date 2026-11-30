@@ -1,6 +1,7 @@
-# Cilium Helm values for the one-time manual install, chart 1.20.2
-# (README: The Rites of Raising, step 3).
-# Must match the running release: Flux will later adopt it with these same values.
+# Cilium Helm values, the single source for both installs:
+#   - the one-time manual `helm install` on a new cluster (README: The Rites of Raising, step 3)
+#   - Flux's HelmRelease (helmrelease.yaml), which then adopts that release
+# Same values + same chart version (1.20.2, pinned in both places) = a handover that changes nothing.
 
 # Pod IPs come from the PodCIDR k3s assigns to each node.
 ipam:

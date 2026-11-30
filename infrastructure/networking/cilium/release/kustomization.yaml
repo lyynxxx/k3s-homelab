@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kube-system
+
+resources:
+  - helmrepository.yaml
+  - helmrelease.yaml
+
+# values.yaml becomes a ConfigMap whose name carries a content hash, so any
+# change to the values renames it and triggers a Helm upgrade.
+configMapGenerator:
+  - name: cilium-values
+    files:
+      - values.yaml
+
+# Teaches kustomize to rewrite the hashed name inside the HelmRelease.
+configurations:
+  - kustomizeconfig.yaml

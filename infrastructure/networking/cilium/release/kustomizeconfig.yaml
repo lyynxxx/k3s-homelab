@@ -1,0 +1,7 @@
+# Lets kustomize update spec.valuesFrom[].name in HelmReleases with the generated ConfigMap's hashed name.
+nameReference:
+  - kind: ConfigMap
+    version: v1
+    fieldSpecs:
+      - path: spec/valuesFrom/name
+        kind: HelmRelease

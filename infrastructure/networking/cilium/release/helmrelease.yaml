@@ -1,0 +1,28 @@
+# Takes over the Cilium release installed by hand (README: The Riddle of the Veins).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cilium
+  namespace: kube-system
+  annotations:
+    # Never prune: deleting this HelmRelease would uninstall the CNI and take Flux down with it.
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  interval: 30m
+
+  # Must match the hand-installed release (name "cilium", stored in kube-system) so Flux adopts it.
+  releaseName: cilium
+
+  chart:
+    spec:
+      chart: cilium
+      version: "1.20.2"   # keep in step with README step 3
+      sourceRef:
+        kind: HelmRepository
+        name: cilium
+      interval: 12h
+
+  # values.yaml, via the ConfigMap generated in kustomization.yaml.
+  valuesFrom:
+    - kind: ConfigMap
+      name: cilium-values

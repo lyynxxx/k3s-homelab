@@ -180,7 +180,7 @@ curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION='v1.36.4+k3s1' sh -
 
 `kubectl get nodes` now shows node1 as `NotReady`. Expected: the realm has no veins yet.
 
-**3. Weave the Veins.** On node1, install Cilium with the version and values file (`bootstrap/3_cilium/values.yaml`) from this repo:
+**3. Weave the Veins.** On node1, install Cilium with the version and values file (`infrastructure/networking/cilium/release/values.yaml`) from this repo:
 
 ```bash
 helm repo add cilium https://helm.cilium.io/
@@ -284,7 +284,7 @@ Deeds ahead:
 
 - [x] Write the k3s scrolls as real files: `config-init.yaml` and `config-server.yaml`
 - [x] Make the Agama profiles and the L2 announcement policy agree on the network interface name (`ens3`)
-- [ ] Move Cilium's values (`bootstrap/3_cilium/values.yaml`) to `infrastructure/networking/cilium/release/` and perform the Oath of Fealty (HelmRelease handoff)
+- [ ] Perform the Oath of Fealty: Flux's HelmRelease adopts the hand-installed Cilium (values in `infrastructure/networking/cilium/release/`)
 - [ ] Reweave Cilium: native routing, DSR, API at `127.0.0.1:6444`
 - [ ] Give `cilium-config` its own Flux Kustomization
 - [ ] Traefik: 2 or 3 replicas, the admin Service at `.201`, the admin Gateway
@@ -300,7 +300,7 @@ Deeds ahead:
 |---|---|---|
 | openSUSE Leap | 16 | `bootstrap/1_opensuse/` |
 | k3s | `v1.36.4+k3s1` | `bootstrap/2_k3s/` |
-| Cilium | `1.20.2` | `bootstrap/3_cilium/` (soon `infrastructure/networking/cilium/release/`) |
+| Cilium | `1.20.2` | `infrastructure/networking/cilium/release/helmrelease.yaml` and Rites step 3 |
 | Flux | `v2.9.5` | `clusters/homelab/flux-system/gotk-components.yaml` |
 | Gateway API | `v1.6.1` | `infrastructure/gateway-api/` |
 | Traefik chart | `41.6.0` | `infrastructure/ingress/traefik/helmrelease.yaml` |
@@ -314,12 +314,11 @@ Deeds ahead:
 .
 ├── bootstrap/                Circle 0: done by hand, in order
 │   ├── 1_opensuse/           Agama profiles that forge the three nodes
-│   ├── 2_k3s/                the Crown's scrolls (k3s config)
-│   └── 3_cilium/             how to weave the Veins on a newborn cluster
+│   └── 2_k3s/                the Crown's scrolls (k3s config)
 ├── clusters/homelab/         the Inquisitor's throne: where Flux starts reading
 │   └── flux-system/          Flux's own components and the SOPS wiring
 ├── infrastructure/           Circles 1 and 2, one folder per servant
-│   ├── networking/cilium/
+│   ├── networking/cilium/    IP pool and L2 policy; release/ holds the Weaver's values and HelmRelease
 │   ├── gateway-api/
 │   ├── ingress/traefik/
 │   └── cert-manager/

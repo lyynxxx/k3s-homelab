@@ -49,6 +49,9 @@
       "selinux-autorelabel",  // relabels the filesystem on first boot
       "audit",                // logs SELinux denials to /var/log/audit (ausearch)
 
+      // Storage
+      "open-iscsi",           // kubelet logs in to the ZFS zvols on the host (iSCSI PersistentVolumes)
+
       // Bootstrap
       "curl",                 // runs the k3s install script
       "helm",                 // one-time Cilium install
@@ -216,7 +219,7 @@
         "name": "setup-services.sh",
         "content": |||
           #!/bin/bash
-          systemctl enable --now chronyd auditd
+          systemctl enable --now chronyd auditd iscsid
         |||
       },
       {

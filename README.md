@@ -345,11 +345,11 @@ Deeds done:
 - [x] The Postern's inner guard: a VPN-only IP allowlist on the admin entrypoint (VPN gets through, anything else gets 403)
 - [x] The k3s scrolls as real files: `config-init.yaml` and `config-server.yaml`
 - [x] The Agama profiles and the L2 announcement policy agree on the network interface name (`ens3`)
+- [x] **The Trial by Fire:** all three nodes wiped and the realm raised again from this book alone. Flux brought every layer back Ready; the gates, DSR and the allowlist passed again; each node came up with its storage NIC on `10.15.15.0/24` and `iscsid` running
 
 Deeds ahead:
 
 - [ ] An HTTPS listener on the Public Gate
-- [ ] **The Trial by Fire:** wipe all three nodes and raise the realm again from this book alone
 
 ---
 

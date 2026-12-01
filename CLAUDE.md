@@ -30,9 +30,8 @@ Done and verified on the live cluster:
 - Traefik ×2; public gate .200, admin gate .201 with a VPN-only allowlist (192.168.113.0/24)
 - cert-manager DNS-01 via DigitalOcean (token sealed); staging certificate issued
 - `open-iscsi` back in the profiles (`iscsid` enabled at first boot)
-
-In progress: the user is rebuilding all three nodes from the README alone (Trial by Fire).
-After it: check `flux get ks` all Ready, .200/.201, the DSR and allowlist tests (see git log), then tick Trial by Fire.
+- Trial by Fire passed: all three nodes rebuilt from the README alone; every Flux layer Ready; gate, DSR and
+  allowlist tests passed again; both NICs bound by MAC (ens3 LAN, storage 10.15.15.2x reaches 10.15.15.1); iscsid active
 
 Next, storage (decided: static iSCSI PVs, zvols managed by hand on the host):
 - Host hyve00 (openSUSE 16): br-ext 192.168.69.1, br-strg 10.15.15.1. ZFS parent `issd/k3s-iscsi`.

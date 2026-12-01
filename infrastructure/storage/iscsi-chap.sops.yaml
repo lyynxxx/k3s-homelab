@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: iscsi-chap
+    namespace: kube-system
+type: kubernetes.io/iscsi-chap
+data:
+    node.session.auth.username: ENC[AES256_GCM,data:LKjTiw==,iv:/lzYV9X4fMXYBBedyYH320fWR5tMce2kzJZtjlANhI0=,tag:7STM0ObeWEZqB+NJpag6kw==,type:str]
+    node.session.auth.password: ENC[AES256_GCM,data:xG8E6DKlHBJQo9gGHrBKCeZThJYyjFIgLvJqvtgE4fc8thOt4Nil3GAJH3I=,iv:sTymWVArNELzeHiP2eGTRLI7221zEy8Bp12kixeISoA=,tag:p+r5MvtZCmGr6f6nKlpF+w==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSA0YS9tYSthVjVOYWh3eVlq
+            aGxzcDV1SmlUZ1NWRjc1QTlTNDFEc0RSclZFCmo1S2VjR3JnaW9RczNqME9EUUgr
+            bHJCZHF0N2N6SVlCOUpoNFB4TCtqV0kKLS0tIGF5NHdBdmZVZWpFTjVJaGhXMnMx
+            dFdSWDVhT1V3MlN6NUFEUWZHTzJaaEUK6ZVBC3m9SPe3QXsHAKSQImGHPoBAn9Zm
+            0iRCe6JPgMY640VNeQBs/DMMxz/UoIzqh+5y9qrS+WEjxSJ7b2eFCQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age17hphgxd2rppzy0akwc5zyfhds627gfgykuar59spuc4zppmr94zqq9c4d3
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-01T01:13:59Z"
+    mac: ENC[AES256_GCM,data:VFlQC76Y8ef1+1Zb8Y+DWMH+I0t5XBeV/9VQyR5Zk4tLJMrNdEEdE/5zj6wvUqrwROKvYZXx/iKJznZAfPRPlfa8ojgYgE9bKZeM3bK2Rx1lO5FIqyIfmKhj+xmthwCOd3ecjTJiXPT9vub2cOUZJwjG1mmmuXcERCKoyl5CBbY=,iv:hOuLP0Mv+UvgERrctetKFBxP47BiFO3aredCWyTJiWc=,tag:k3AOJygXW1inpffdU18g3w==,type:str]
+    version: 3.13.3

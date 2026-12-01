@@ -236,8 +236,8 @@ export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 
 # Install the Flux CLI (its installer unpacks a tarball, hence tar)
 command -v tar || zypper -n in tar
-curl -s https://fluxcd.io/install.sh | FLUX_VERSION=2.9.5 bash
-flux --version        # 2.9.5
+curl -s https://fluxcd.io/install.sh | FLUX_VERSION=2.10.1 bash
+flux --version        # 2.10.1
 flux check --pre
 
 # Bootstrap (asks for the GitHub token)
@@ -341,7 +341,7 @@ Deeds done:
 - [x] Cilium rewoven: native routing, DSR (a test Service saw the real client IP on every request), API at `127.0.0.1:6444`
 - [x] The Oath of Fealty: Flux's HelmRelease adopted the hand-installed Cilium without a restart (values in `infrastructure/networking/cilium/release/`)
 - [x] `cilium-config` has its own Flux Kustomization, and Traefik waits for it
-- [x] Flux `v2.9.5` bootstrapped, with SOPS + age wired into the root Kustomization
+- [x] Flux `v2.10.1` bootstrapped, with SOPS + age wired into the root Kustomization
 - [x] Gateway API `v1.6.1` CRDs
 - [x] Traefik with the public Gateway (HTTP only for now)
 - [x] cert-manager `v1.21.2` with Let's Encrypt staging and production issuers, DNS-01 through DigitalOcean with the token sealed by SOPS (a staging certificate issued in under two minutes)
@@ -364,7 +364,7 @@ Deeds ahead:
 | openSUSE Leap | 16 | `bootstrap/1_opensuse/` |
 | k3s | `v1.36.4+k3s1` | `bootstrap/2_k3s/` |
 | Cilium | `1.20.2` | `infrastructure/networking/cilium/release/helmrelease.yaml` and Rites step 3 |
-| Flux | `v2.9.5` | `clusters/homelab/flux-system/gotk-components.yaml` |
+| Flux | `v2.10.1` | `clusters/homelab/flux-system/gotk-components.yaml` |
 | Gateway API | `v1.6.1` | `infrastructure/gateway-api/` |
 | Traefik chart | `41.6.0` | `infrastructure/ingress/traefik/helmrelease.yaml` |
 | cert-manager | `v1.21.2` | `infrastructure/cert-manager/controller/repository.yaml` |

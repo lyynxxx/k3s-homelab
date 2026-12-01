@@ -25,7 +25,7 @@ This machine (buildvm) has no route to the cluster LAN: the user runs cluster co
 
 ## Status (2026-12-01)
 Done and verified on the live cluster:
-- Fresh nodes from the trimmed Jsonnet profiles; k3s v1.36.4 with SELinux; Flux v2.9.5 with SOPS (age key `age17hph…`)
+- Fresh nodes from the trimmed Jsonnet profiles; k3s v1.36.4 with SELinux; Flux v2.10.1 with SOPS (age key `age17hph…`)
 - Cilium 1.20.2 adopted by Flux; native routing + DSR (real client IP proven), API at 127.0.0.1:6444
 - Traefik ×2; public gate .200, admin gate .201 with a VPN-only allowlist (192.168.113.0/24)
 - cert-manager DNS-01 via DigitalOcean (token sealed); staging certificate issued
@@ -54,4 +54,4 @@ Open questions for the user:
 
 Later: Vaultwarden brings the first HTTPS listener (cert-manager `config.gatewayAPI.enabled`, Gateway annotation staging-first,
 one listener per app since Traefik v3.7 has no ListenerSet, web→websecure redirect, README "Adding an app"); the Redmine
-upgrade; admin-gate HTTPS; Flux 2.10.1 via `flux install --export`; revoke the bootstrap PAT.
+upgrade; admin-gate HTTPS; revoke the bootstrap PAT.

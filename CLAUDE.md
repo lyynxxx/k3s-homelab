@@ -34,6 +34,8 @@ Done and verified on the live cluster:
   allowlist tests passed again; both NICs bound by MAC (ens3 LAN, storage 10.15.15.2x reaches 10.15.15.1); iscsid active
 - Storage layer: static iSCSI PV `pg18-infra` (30G zvol) bound to `postgres/pg18-infra`; written on node1, read back on node2
   (xfs, SELinux-labelled). README "Carving a Crypt" = the add-a-volume procedure.
+- PostgreSQL 18.7 StatefulSet (`infrastructure/postgres/`, Flux ks `postgres` after `storage`) at postgres.postgres.svc:5432;
+  uid 999, superuser password sealed, `--auth-host=scram-sha-256` (127.0.0.1 too). No app databases or roles yet.
 
 Storage facts:
 - Host hyve00 (openSUSE 16): br-ext 192.168.69.1, br-strg 10.15.15.1, ZFS parent `issd/k3s-iscsi`, portal 10.15.15.1:3260.
@@ -45,9 +47,10 @@ Storage facts:
 - Unconfirmed: `targetcli saveconfig` after the ACL's missing `userid=k3s` was fixed by hand; the portal coming back
   after a host reboot (targetcli may restore before br-strg has its IP); the LAN-side 3260-closed check from a node.
 
-Next: the shared PostgreSQL 18 for Vaultwarden and Redmine (decided: plain StatefulSet, official image, 1 replica) on PVC
-`postgres/pg18-infra`. Namespace `postgres` and that PVC exist, applied by hand for the storage test: put identical manifests
-in git (RWO, storageClassName "", volumeName pg18-infra, 30Gi) so Flux adopts them. PGDATA in a subdirectory of the mount.
+pg18-infra was not blank: it held an old Alpine PostgreSQL 18 cluster (uid 70, Apr–Sep 2026) that `wipefs` on hyve00 did
+not report; wiped on the user's decision. Why wipefs missed it is open (user to re-run it). README now says: peek from a pod.
+
+Next: Vaultwarden, the first app: its own database and role in the shared PostgreSQL, the first HTTPS listener (see Later).
 
 Open questions for the user:
 - Vaultwarden host: `vaul.angelhost.eu` or `vault.`? Redmine: `rm.angelhost.eu`; old version and DB?

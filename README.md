@@ -382,7 +382,31 @@ spec:
       storage: 30Gi
 ```
 
-After the push, `kubectl get pv <name>` shows `Available`, then `Bound` once the claim exists. On first mount kubelet formats the zvol as xfs, but only if the device is blank. Before reusing an old zvol, list its signatures on `hyve00` with `wipefs <device>`, and if it shows any, clear them with `wipefs -a <device>`.
+After the push, `kubectl get pv <name>` shows `Available`, then `Bound` once the claim exists. On first mount kubelet formats the zvol as xfs, but only if the device is blank. A filesystem that is already there gets mounted as it is, old files and all.
+
+A zvol fresh from step 1 is all zeros. Don't trust that a reused one is blank, even when `wipefs <device>` on `hyve00` says so: `pg18-infra` passed that check and still held an old xfs with a whole PostgreSQL cluster on it. Before the app's first start, look inside from a throwaway pod. While the app is down, the same pod can clear it (`rm -rf /data/*`):
+
+```bash
+kubectl apply -f - <<'EOF'
+apiVersion: v1
+kind: Pod
+metadata:
+  name: peek
+  namespace: postgres          # the claim's namespace
+spec:
+  restartPolicy: Never
+  containers:
+    - name: peek
+      image: docker.io/library/busybox:1.37
+      command: [ls, -la, /data]
+      volumeMounts: [{name: data, mountPath: /data}]
+  volumes:
+    - name: data
+      persistentVolumeClaim: {claimName: pg18-infra}
+EOF
+kubectl -n postgres wait --for=jsonpath='{.status.phase}'=Succeeded pod/peek --timeout=180s
+kubectl -n postgres logs peek; kubectl -n postgres delete pod peek
+```
 
 **A Released volume.** Deleting the claim, or the app's whole namespace, leaves the data on the zvol and the PV `Released`. A new claim with the same name won't bind until the PV forgets the old one. This rite hasn't been tested here yet:
 
@@ -424,6 +448,7 @@ Deeds done:
 - [x] The Agama profiles and the L2 announcement policy agree on the network interface name (`ens3`)
 - [x] **The Trial by Fire:** all three nodes wiped and the realm raised again from this book alone. Flux brought every layer back Ready; the gates, DSR and the allowlist passed again; each node came up with its storage NIC on `10.15.15.0/24` and `iscsid` running
 - [x] The Undercroft: `pg18-infra`, a 30G zvol on `hyve00` over iSCSI (storage bridge only, one initiator name, CHAP), written on node1 and read back on node2
+- [x] The Scriptorium: PostgreSQL `18.7` on `pg18-infra`, running as uid 999 without capabilities, with a sealed superuser password and `scram-sha-256` on every TCP connection, port-forward included
 
 Deeds ahead:
 

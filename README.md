@@ -54,6 +54,7 @@ The dashboards that command the realm open to the Wardens alone, through a small
 | The Charter of Gates | [Gateway API](https://gateway-api.sigs.k8s.io) | The Kubernetes standard for describing gates (`Gateway`) and the roads behind them (`HTTPRoute`). |
 | The Gatekeeper | [Traefik](https://traefik.io) | Reverse proxy. Receives traffic at the gates and sends each request down the right road. |
 | The Undercroft | ZFS over iSCSI on `hyve00` (`10.15.15.1`) | Persistent storage. Each volume is a ZFS zvol on the hypervisor, exported as an iSCSI target on the storage bridge only. kubelet logs in with the cluster's one initiator name and a CHAP password, and the volume follows its pod to whichever node runs it. |
+| The Scriptorium | [PostgreSQL](https://www.postgresql.org) 18 (`postgres.postgres.svc:5432`) | The one database server every app writes to, each app with its own database and role. It keeps its records on the Undercroft's `pg18-infra` volume. |
 | The Herald | [cert-manager](https://cert-manager.io) | Fetches TLS certificates from the Oracle and renews them before they expire. |
 | The Distant Oracle | [Let's Encrypt](https://letsencrypt.org) | Free certificate authority. Grants a certificate to anyone who proves they own the domain. |
 | The Messengers of Chaos | the internet | Everyone and everything that knocks on ports 80/443. |
@@ -152,7 +153,7 @@ gateway-api ────────────────────┘
 
 cert-manager ──► cert-manager-issuers ──► (apps)
 
-storage ──► (apps)
+storage ──► postgres ──► (apps)
 ```
 
 | Step | What rises | What it waits for |
@@ -165,7 +166,8 @@ storage ──► (apps)
 | `cert-manager` | the Herald | nothing |
 | `cert-manager-issuers` | the roads to the Oracle, staging and production | `cert-manager`: `ClusterIssuer` is cert-manager's own type |
 | `storage` | the Undercroft's volumes (static iSCSI PersistentVolumes) and the sealed CHAP login kubelet uses for them | nothing: PersistentVolume and Secret are core types |
-| apps | the reason the realm exists | gates, certificates and volumes |
+| `postgres` | the Scriptorium: one PostgreSQL 18 pod, its sealed superuser password and its claim on `pg18-infra` | `storage`: the claim needs its PersistentVolume |
+| apps | the reason the realm exists | gates, certificates, volumes and the Scriptorium |
 
 ---
 
@@ -440,6 +442,7 @@ Deeds ahead:
 | Gateway API | `v1.6.1` | `infrastructure/gateway-api/` |
 | Traefik chart | `41.6.0` | `infrastructure/ingress/traefik/helmrelease.yaml` |
 | cert-manager | `v1.21.2` | `infrastructure/cert-manager/controller/repository.yaml` |
+| PostgreSQL | `18.7` (image `postgres:18.7-trixie`) | `infrastructure/postgres/statefulset.yaml` |
 
 ---
 
@@ -457,6 +460,7 @@ Deeds ahead:
 │   ├── gateway-api/
 │   ├── ingress/traefik/
 │   ├── cert-manager/
+│   ├── postgres/             the Scriptorium: the shared PostgreSQL 18 StatefulSet
 │   └── storage/              the Undercroft: one PersistentVolume per zvol, plus the sealed CHAP login
 ├── archive/                  the first campaign, kept for reference only
 └── .sops.yaml                which files get sealed, and with which key

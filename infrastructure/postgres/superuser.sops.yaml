@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: postgres-superuser
+    namespace: postgres
+type: Opaque
+data:
+    password: ENC[AES256_GCM,data:MoCFcYNh7Le2B0fW+b1TBBz4jH1PZokr0Hs3LXwjy4Scq2RV1DwZObSZPHHxO/z2ZV/ZgGjLebCQ6rgXO3OXdA==,iv:4/FPI8aivMDtFn5ZbW30G8xXeOMp0+/6hNExX/IpyF0=,tag:MbRTrH0CSs+3lBA3JEGSzQ==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBTYzlnL1FzbzFOUHEyOE5h
+            OEt1V2x3ZW1zblh0NmdueG9aK2ptYXp1Q0g4CmRTS09RN2NydmJmdzNXcjlUZkRN
+            bm9IRmtEWjNYT2pzRW1VRWV3Qkw5RlEKLS0tICs0V2dpNmlNcEh4R1pMaFBPK25i
+            ZTUwL0VVeVJYMWNFbURyOVNETDlCcmcKhhNEvulwmuzokSTh+B/nwq+ca5gmPOjw
+            cx0wjkz5KlqalAol+fJbJw5N2yynHZkUmc0hVm+BWWcvT7UBh+wwMQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age17hphgxd2rppzy0akwc5zyfhds627gfgykuar59spuc4zppmr94zqq9c4d3
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-01T01:48:43Z"
+    mac: ENC[AES256_GCM,data:MZVg4MgzXaBcAHveRUbEfNmkOcrKaVVgSAswjssrtVY+gFXuocNQCoVinLVYLEmDhU9FPnGCwT6MVXXvyw2eKiR+7cPS9fT92c5z/VVULw6w/MOquPDaFoqxclZOWkDsTtcPJQFeUgh9rJMqNW6LFeQ6jzjHdSvjNMLLc6Kdu90=,iv:RrVY/PpQfuWTz36BRi2vMofyUdzYlBXdxEogbEY9/bE=,tag:v2hi6otKHgBcrKqMM0kjgA==,type:str]
+    version: 3.13.3

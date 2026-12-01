@@ -1,0 +1,95 @@
+# The shared PostgreSQL 18 for every app, on the iSCSI volume pg18-infra.
+# One replica: the volume is ReadWriteOnce, and the StatefulSet stops the old pod before it
+# starts a new one, so the volume never mounts on two nodes at once.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: postgres
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres
+    spec:
+      automountServiceAccountToken: false
+      # Room for the image's fast shutdown (STOPSIGNAL SIGINT) to finish its checkpoint.
+      terminationGracePeriodSeconds: 60
+
+      # Runs as the image's postgres user (999). fsGroup makes the volume root group-writable,
+      # so the entrypoint can create PGDATA without root.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: postgres
+          image: docker.io/library/postgres:18.7-trixie
+          # Both are read only by the first start (initdb). Later changes go through psql.
+          env:
+            - name: POSTGRES_PASSWORD_FILE
+              value: /run/secrets/postgres/password
+            # initdb trusts 127.0.0.1 by default, which inside a pod includes kubectl port-forward.
+            # Demand the password there too; only the Unix socket (kubectl exec) stays trusted.
+            - name: POSTGRES_INITDB_ARGS
+              value: --auth-host=scram-sha-256
+          ports:
+            - name: postgres
+              containerPort: 5432
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+
+          # During initdb the server listens on its socket only, so TCP checks fail until it's ready.
+          startupProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, postgres]
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, postgres]
+            periodSeconds: 10
+          livenessProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, postgres]
+            periodSeconds: 30
+            timeoutSeconds: 5
+
+          volumeMounts:
+            # PostgreSQL 18 images keep PGDATA at /var/lib/postgresql/18/docker, a subdirectory of
+            # this mount, which also leaves room for pg_upgrade --link at the next major version.
+            - name: data
+              mountPath: /var/lib/postgresql
+            - name: superuser
+              mountPath: /run/secrets/postgres
+              readOnly: true
+
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: pg18-infra
+        - name: superuser
+          secret:
+            secretName: postgres-superuser
+            defaultMode: 0440

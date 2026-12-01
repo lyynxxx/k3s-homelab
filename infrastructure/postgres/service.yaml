@@ -1,0 +1,14 @@
+# Apps reach the database at postgres.postgres.svc:5432. A ClusterIP keeps one stable address
+# while the pod moves between nodes.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: postgres
+spec:
+  selector:
+    app.kubernetes.io/name: postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

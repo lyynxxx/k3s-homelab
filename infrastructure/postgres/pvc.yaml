@@ -1,0 +1,13 @@
+# Claims the static iSCSI volume infrastructure/storage/pg18-infra.yaml (README: Carving a Crypt).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pg18-infra
+  namespace: postgres
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ""        # matches the PV, and keeps k3s's local-path class away
+  volumeName: pg18-infra
+  resources:
+    requests:
+      storage: 30Gi

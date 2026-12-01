@@ -11,3 +11,4 @@ resources:
   - cert-manager.yaml
   - cert-manager-issuers.yaml
   - storage.yaml
+  - postgres.yaml

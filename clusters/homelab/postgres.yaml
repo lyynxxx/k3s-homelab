@@ -1,0 +1,28 @@
+# The shared PostgreSQL 18. Waits for its volume.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: postgres
+  namespace: flux-system
+spec:
+  interval: 10m
+
+  dependsOn:
+    - name: storage
+
+  path: ./infrastructure/postgres
+  prune: true
+
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+
+  # Decrypts superuser.sops.yaml with the age key in the sops-age Secret.
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+
+  # Waits for the StatefulSet to be ready; the first start includes initdb.
+  wait: true
+  timeout: 5m

@@ -23,6 +23,8 @@ This machine (buildvm) has no route to the cluster LAN: the user runs cluster co
 - Pin every version. Secrets only as `*.sops.yaml` (README: Sealing a Scroll).
 - CRD types that arrive with a chart go in a separate Flux Kustomization with `dependsOn` (pattern: cilium-config, traefik-config).
 - Gateway listeners use Traefik's inner ports: 8000 web, 8443 websecure, 8001 admin.
+- Default deny for every pod (README: Walls Between the Halls): each component lists its flows in its own
+  `network-policy.yaml`; a new chart host goes into `infrastructure/networking/policies/flux-system.yaml`.
 
 ## Status (2026-12-01)
 Done and verified on the live cluster:
@@ -50,6 +52,13 @@ Storage facts:
 
 pg18-infra was not blank: it held an old Alpine PostgreSQL 18 cluster (uid 70, Apr–Sep 2026) that `wipefs` on hyve00 did
 not report; wiped on the user's decision. Why wipefs missed it is open (user to re-run it). README now says: peek from a pod.
+
+In progress, branch `feat/network-policies`: Cilium default deny for every pod, incl. same-namespace traffic and
+kube-system/flux-system; internet only to named hosts (toFQDNs) for source-controller and the cert-manager controller;
+Flux's bundled NetworkPolicies deleted by patch; postgres open to namespaces labelled `postgres-access: "true"`.
+Rollout: (1) push `policyAuditMode: true` alone, (2) push the policies, read `hubble observe --verdict AUDIT` on all
+three agents while exercising Flux, a staging cert, kubectl top, both gates, (3) set it false. Checked on node1: every pod
+label the policies select, metrics-server on 10250, CoreDNS upstream = pfSense. Unverified: DNS proxy learning FQDNs next to the baseline's plain DNS rule.
 
 Next: Vaultwarden, the first app: its own database and role in the shared PostgreSQL, the first HTTPS listener (see Later).
 

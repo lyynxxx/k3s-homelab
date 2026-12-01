@@ -17,6 +17,10 @@ spec:
       interval: 12h
 
   values:
+    # No update check against update.traefik.io: network-policy.yaml gives Traefik no internet.
+    global:
+      checkNewVersion: false
+
     # Two pods on different nodes; a node drain takes at most one of them.
     deployment:
       replicas: 2

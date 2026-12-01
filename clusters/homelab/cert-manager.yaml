@@ -7,6 +7,11 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m
+
+  # Its network policy is a Cilium type.
+  dependsOn:
+    - name: cilium
+
   path: ./infrastructure/cert-manager/controller
   prune: true
   sourceRef:

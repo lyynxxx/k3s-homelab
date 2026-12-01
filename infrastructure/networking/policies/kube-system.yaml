@@ -1,0 +1,94 @@
+# The pods k3s itself runs in kube-system (from its bundled manifests, not from this repo).
+# On top of default-deny.yaml. Cilium's own workloads run on the host network and need nothing here.
+
+# CoreDNS answers every pod and forwards outside names to the nodes' resolver, pfSense
+# (Corefile: forward . /etc/resolv.conf; the Agama profiles set the nameserver).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: coredns
+  namespace: kube-system
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s-app: kube-dns
+
+  ingress:
+    - fromEndpoints:
+        - matchExpressions:
+            - key: k8s:io.kubernetes.pod.namespace   # any namespace: every pod
+              operator: Exists
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+
+  egress:
+    - toCIDR:
+        - 192.168.69.254/32   # pfSense
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    # Watches Services and EndpointSlices. 6443: the API port after Cilium translates the
+    # kubernetes Service address to a node.
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+---
+# metrics-server (kubectl top): the API server asks it, and it asks every kubelet.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: metrics-server
+  namespace: kube-system
+spec:
+  endpointSelector:
+    matchLabels:
+      k8s-app: metrics-server
+
+  ingress:
+    - fromEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "10250"
+              protocol: TCP
+
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # The kubelets, on the node IPs.
+    - toEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "10250"
+              protocol: TCP
+---
+# local-path-provisioner: k3s's default StorageClass. Talks to the API server only.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: local-path-provisioner
+  namespace: kube-system
+spec:
+  endpointSelector:
+    matchLabels:
+      app: local-path-provisioner
+
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP

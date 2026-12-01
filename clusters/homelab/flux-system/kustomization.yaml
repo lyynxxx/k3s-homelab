@@ -6,3 +6,15 @@ resources:
 
 patches:
   - path: sops-patch.yaml
+  # Delete the NetworkPolicies Flux ships (allow all egress, metrics and webhooks from any
+  # namespace). Allowances add up, so these would keep flux-system wide open despite the default deny;
+  # infrastructure/networking/policies/flux-system.yaml replaces them.
+  - target:
+      group: networking.k8s.io
+      kind: NetworkPolicy
+    patch: |
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: flux-bundled

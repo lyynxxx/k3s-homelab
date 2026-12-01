@@ -1,0 +1,21 @@
+# The walls between namespaces: the cluster-wide default deny, plus the policies for
+# kube-system and flux-system. Cilium's own types, hence the dependency.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: network-policies
+  namespace: flux-system
+spec:
+  interval: 10m
+
+  dependsOn:
+    - name: cilium
+
+  path: ./infrastructure/networking/policies
+  prune: true
+  wait: true
+  timeout: 5m
+
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

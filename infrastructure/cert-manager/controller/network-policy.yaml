@@ -1,0 +1,87 @@
+# The Herald's walls, on top of the cluster-wide default deny
+# (infrastructure/networking/policies/default-deny.yaml). Pod labels come from the chart.
+
+# Every cert-manager pod talks to the API server; startupapicheck is the Helm hook Job that
+# runs after each install and upgrade. 6443: the API port after Cilium translates the
+# kubernetes Service address to a node.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: api-server
+  namespace: cert-manager
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: [controller, webhook, cainjector, startupapicheck]
+
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+---
+# The API server calls the webhook to validate every cert-manager object (Service :443 → 10250).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: webhook
+  namespace: cert-manager
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: webhook
+
+  ingress:
+    - fromEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "10250"
+              protocol: TCP
+---
+# The controller is the only part that leaves the cluster, and only to the hosts named here.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: controller-internet
+  namespace: cert-manager
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/component: controller
+
+  egress:
+    # DNS through Cilium's DNS proxy, which learns the addresses behind the names below.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    # The ACME servers (both issuers) and DigitalOcean's API, which writes the DNS-01 TXT records.
+    - toFQDNs:
+        - matchName: acme-v02.api.letsencrypt.org
+        - matchName: acme-staging-v02.api.letsencrypt.org
+        - matchName: api.digitalocean.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # The DNS-01 self-check asks the zone's own nameservers whether the TXT record is out yet.
+    - toFQDNs:
+        - matchName: ns1.digitalocean.com
+        - matchName: ns2.digitalocean.com
+        - matchName: ns3.digitalocean.com
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY

@@ -48,7 +48,7 @@ The dashboards that command the realm open to the Wardens alone, through a small
 | The Iron Triumvirate | `node1`, `node2`, `node3` (`.20`, `.21`, `.22`) | Three openSUSE Leap 16 VMs. Each runs the full control plane and also carries workloads. A second NIC on the storage bridge (`10.15.15.20`–`.22`) reaches the ZFS host at `10.15.15.1` for iSCSI volumes. |
 | The Crown | [k3s](https://k3s.io) | A small but complete Kubernetes distribution, shipped as one binary. |
 | The Shared Ledger | embedded etcd | The cluster's database. Every node keeps a copy, and a write needs 2 of 3 nodes to agree. |
-| The Weaver of Veins | [Cilium](https://cilium.io) | Pod networking (the CNI), service load balancing (it replaces kube-proxy), and the LoadBalancer IPs `.200` and `.201`, which it announces on the LAN. |
+| The Weaver of Veins | [Cilium](https://cilium.io) | Pod networking (the CNI), service load balancing (it replaces kube-proxy), the LoadBalancer IPs `.200` and `.201`, which it announces on the LAN, and the walls between pods (network policy). |
 | The Unsleeping Inquisitor | [Flux](https://fluxcd.io) | The GitOps engine. Watches this repo and applies it to the cluster. |
 | The Sealed Scrolls | [SOPS](https://github.com/getsops/sops) + [age](https://github.com/FiloSottile/age) | Encrypts secrets so they can live in git. Only you and the cluster hold the key. |
 | The Charter of Gates | [Gateway API](https://gateway-api.sigs.k8s.io) | The Kubernetes standard for describing gates (`Gateway`) and the roads behind them (`HTTPRoute`). |
@@ -148,25 +148,28 @@ Flux raises the upper circles in a fixed order. Each step waits until the steps 
 
 ```
 cilium ──► cilium-config ──► traefik ──► traefik-config ──► (apps)
-                                ▲
-gateway-api ────────────────────┘
-
-cert-manager ──► cert-manager-issuers ──► (apps)
-
-storage ──► postgres ──► (apps)
+   │                            ▲
+   │        gateway-api ────────┘
+   │
+   ├──► network-policies
+   ├──► cert-manager ──► cert-manager-issuers ──► (apps)
+   └──► postgres ──► (apps)
+           ▲
+storage ───┘
 ```
 
 | Step | What rises | What it waits for |
 |---|---|---|
 | `cilium` | the Weaver, now under Flux command | nothing, it goes first |
 | `cilium-config` | the IP pool (`.200` to `.219`) and the L2 announcement policy | `cilium`: these are Cilium's own resource types, so they exist only after Cilium runs |
+| `network-policies` | the floor of the [Walls Between the Halls](#walls-between-the-halls): default deny for every pod, plus the walls of `kube-system` and `flux-system` | `cilium`: network policies are Cilium's own type |
 | `gateway-api` | the Charter: Gateway API CRDs v1.6.1 | nothing |
-| `traefik` | the Gatekeeper and both gates | `gateway-api` for the Charter, `cilium-config` for its IPs |
+| `traefik` | the Gatekeeper, both gates and its walls | `gateway-api` for the Charter, `cilium-config` for its IPs |
 | `traefik-config` | the Postern's inner guard: the VPN-only allowlist on the admin entrypoint | `traefik`: `Middleware` is Traefik's own type, installed with its chart |
-| `cert-manager` | the Herald | nothing |
+| `cert-manager` | the Herald and its walls | `cilium`: its network policy is a Cilium type |
 | `cert-manager-issuers` | the roads to the Oracle, staging and production | `cert-manager`: `ClusterIssuer` is cert-manager's own type |
 | `storage` | the Undercroft's volumes (static iSCSI PersistentVolumes) and the sealed CHAP login kubelet uses for them | nothing: PersistentVolume and Secret are core types |
-| `postgres` | the Scriptorium: one PostgreSQL 18 pod, its sealed superuser password and its claim on `pg18-infra` | `storage`: the claim needs its PersistentVolume |
+| `postgres` | the Scriptorium: one PostgreSQL 18 pod, its sealed superuser password, its claim on `pg18-infra` and its wall | `storage`: the claim needs its PersistentVolume; `cilium` for its network policy |
 | apps | the reason the realm exists | gates, certificates, volumes and the Scriptorium |
 
 ---
@@ -416,6 +419,98 @@ kubectl patch pv <name> --type json -p '[{"op":"remove","path":"/spec/claimRef/u
 
 ---
 
+## Walls Between the Halls
+
+Every hall of the realm stands sealed. A pod wakes behind four walls: it may ask CoreDNS for a name, and nothing more. It hears no one, calls no one, and can't see the halls beside it, its own hall included. Every door through a wall is carved on purpose, and the carving sits beside the manifests of the pod it serves.
+
+> *Plain words:* Cilium network policies with default deny. `infrastructure/networking/policies/default-deny.yaml`, a cluster-wide policy, drops all traffic to and from every pod in every namespace (traffic within a namespace too), except DNS lookups at CoreDNS. Each component then allows exactly the flows it needs in its own `network-policy.yaml`. Every policy here only adds allowances, so a wall opens only where a policy names the traffic.
+
+The doors carved so far:
+
+| Pod | Who may call it | Whom it may call |
+|---|---|---|
+| every pod | nobody | CoreDNS on port 53 |
+| CoreDNS | every pod, port 53 | pfSense `:53`, the API server |
+| metrics-server | the API server, `:10250` | the API server, the kubelets `:10250` |
+| local-path-provisioner | nobody | the API server |
+| Flux source-controller | kustomize- and helm-controller, `:9090` | the API server, notification-controller, `github.com:22`, the chart hosts `:443` |
+| Flux kustomize- and helm-controller | nobody | the API server, source-controller, notification-controller |
+| Flux notification-controller | the other Flux controllers, `:9090` | the API server |
+| Traefik | the world on `:8000` and `:8443`; the VPN alone on `:8001` | the API server, pods in namespaces flying a `gateway-access` banner |
+| cert-manager (every part) | the webhook: the API server, `:10250` | the API server; the controller also Let's Encrypt and DigitalOcean's API `:443` and DigitalOcean's nameservers `:53` |
+| PostgreSQL | pods in namespaces labelled `postgres-access: "true"`, `:5432` | nobody |
+
+No pod reaches the nodes (SSH, kubelet, etcd), the LAN, `hyve00`, the storage network or pfSense, unless the table says so. Two things stand outside the walls: Cilium itself, which runs on the host network, and each node's view of its own pods, which Cilium always allows so that kubelet's health probes work. One crack remains: every pod can ask CoreDNS about any name, so it can learn which Services exist, though it can't reach them.
+
+**Named hosts, not the open internet.** The two pods that leave the realm, source-controller and the cert-manager controller, reach only hostnames listed in their policies. Their DNS lookups pass through Cilium's DNS proxy, which learns the addresses behind the listed names and opens only those. A new `HelmRepository` or `OCIRepository` needs its host added to `infrastructure/networking/policies/flux-system.yaml` in the same commit, or source-controller can't fetch it.
+
+### Walling in an app
+
+1. **Banners on the namespace.** `gateway-access: public` (or `admin`) lets the app's routes attach to the gate and lets Traefik's traffic out toward it. `postgres-access: "true"` opens the Scriptorium's door to it.
+2. **Its own `network-policy.yaml`**, listed in the app's `kustomization.yaml`. The Scriptorium only opens its side of the door. The app opens its own side, and only Traefik, on the app's own port, gets in:
+
+   ```yaml
+   apiVersion: cilium.io/v2
+   kind: CiliumNetworkPolicy
+   metadata:
+     name: <app>
+     namespace: <app>
+   spec:
+     endpointSelector:
+       matchLabels:
+         app.kubernetes.io/name: <app>
+     ingress:
+       - fromEndpoints:
+           - matchLabels:
+               k8s:io.kubernetes.pod.namespace: traefik
+               app.kubernetes.io/name: traefik
+         toPorts:
+           - ports:
+               - port: "<the app's container port>"
+                 protocol: TCP
+     egress:
+       - toEndpoints:
+           - matchLabels:
+               k8s:io.kubernetes.pod.namespace: postgres
+               app.kubernetes.io/name: postgres
+         toPorts:
+           - ports:
+               - port: "5432"
+                 protocol: TCP
+   ```
+
+   An app that must reach the internet lists the hostnames, as `infrastructure/cert-manager/controller/network-policy.yaml` does: a DNS rule through the proxy, then `toFQDNs`.
+3. **Its Flux Kustomization waits for `cilium`**, directly or through `postgres`: the policy is a Cilium type.
+
+### Watching the walls
+
+Cilium's built-in Hubble sees every flow on its own node. Ask all three nodes what the walls stopped:
+
+```bash
+for p in $(kubectl -n kube-system get pods -l k8s-app=cilium -o name); do
+  echo "== $p"
+  kubectl -n kube-system exec "$p" -c cilium-agent -- hubble observe --verdict DROPPED --last 200 -o compact
+done
+```
+
+**The dry run.** With `policyAuditMode: true` in the Weaver's values, Cilium drops nothing and marks each flow a policy would drop with the verdict `AUDIT` instead (`--verdict AUDIT` above). New walls go up this way: first the dry run, then enforcement once the `AUDIT` log stays clean. Use it again before a large change to the walls, then set it back to `false`.
+
+### When the walls lock out Flux
+
+If a policy blocks source-controller, Flux can't fetch the fix from git. Open flux-system by hand on node1, push the fix, then let Flux raise the walls again:
+
+```bash
+flux suspend kustomization network-policies      # or the layer that carries the broken policy
+kubectl delete ciliumclusterwidenetworkpolicy default-deny
+kubectl -n flux-system delete ciliumnetworkpolicy --all
+# push the fix to git, then:
+flux resume kustomization network-policies
+```
+
+With no policy selecting them, Flux's pods run unwalled until the resume. Without the suspend, Flux puts the broken policy back within ten minutes.
+
+---
+
 ## The Laws of the Realm
 
 1. **Change the realm through git.** `kubectl edit` is heresy, and Flux reverts it within ten minutes.
@@ -425,6 +520,7 @@ kubectl patch pv <name> --type json -p '[{"op":"remove","path":"/spec/claimRef/u
 5. **`cluster-init` happens once.** Every rebuild, node1 included, uses `config-server.yaml`.
 6. **Never remove the Weaver's HelmRelease.** Remove Cilium and you remove the floor Flux stands on.
 7. **Gate listeners use Traefik's inner ports.** A `Gateway` listener names the port Traefik listens on inside its pod: `8000` for web, `8443` for websecure, `8001` for admin. Traefik matches listener to entrypoint by that number. Write 80 or 443 and the listener matches nothing.
+8. **Every pod is walled in.** A new app brings its own `network-policy.yaml` that names every flow it needs, and nothing more ([Walls Between the Halls](#walls-between-the-halls)). A new chart host goes into Flux's allowlist in the same commit.
 
 ---
 
@@ -452,6 +548,7 @@ Deeds done:
 
 Deeds ahead:
 
+- [ ] The Walls Between the Halls: default deny for every pod, proven in audit mode, then enforced
 - [ ] An HTTPS listener on the Public Gate
 
 ---
@@ -482,6 +579,7 @@ Deeds ahead:
 │   └── flux-system/          Flux's own components and the SOPS wiring
 ├── infrastructure/           Circles 1 and 2, one folder per servant
 │   ├── networking/cilium/    IP pool and L2 policy; release/ holds the Weaver's values and HelmRelease
+│   ├── networking/policies/  the walls: default deny for every pod, kube-system's and flux-system's doors
 │   ├── gateway-api/
 │   ├── ingress/traefik/
 │   ├── cert-manager/
@@ -525,6 +623,8 @@ Deeds ahead:
 **Gateway and HTTPRoute.** A `Gateway` is an entry point with listeners (port + protocol). An `HTTPRoute` is a rule that says "requests for this hostname and path go to this Service".
 
 **ACME, HTTP-01 and DNS-01.** ACME is the protocol Let's Encrypt speaks. HTTP-01 proves domain ownership by serving a file over HTTP. DNS-01 proves it by creating a TXT record in DNS.
+
+**Network policy.** A firewall rule for pods. Here every pod starts with all traffic blocked, and each policy allows one kind of traffic: from whom, to whom, on which port. Cilium enforces them in the kernel.
 
 **SOPS and age.** age is a small, modern encryption tool. SOPS uses it to encrypt selected fields of YAML files, so secrets can sit in git without revealing anything.
 

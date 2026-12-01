@@ -1,4 +1,4 @@
-# The shared PostgreSQL 18. Waits for its volume.
+# The shared PostgreSQL 18. Waits for its volume, and for Cilium, whose type its network policy is.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -9,6 +9,7 @@ spec:
 
   dependsOn:
     - name: storage
+    - name: cilium
 
   path: ./apps/postgres
   prune: true

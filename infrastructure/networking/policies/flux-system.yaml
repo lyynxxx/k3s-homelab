@@ -1,0 +1,141 @@
+# Flux's controllers. Replaces the NetworkPolicies Flux ships (allow all egress, metrics and
+# webhooks from any namespace), which clusters/homelab/flux-system/kustomization.yaml deletes.
+# On top of default-deny.yaml.
+#
+# Lockout: if these break source-controller, Flux can't fetch the fix (README: Walls Between the Halls).
+
+# source-controller fetches the repo and the charts from the internet and serves them,
+# as artifacts, to the other controllers.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: source-controller
+  namespace: flux-system
+spec:
+  endpointSelector:
+    matchLabels:
+      app: source-controller
+
+  ingress:
+    # Artifact downloads (Service source-controller:80 → 9090).
+    - fromEndpoints:
+        - matchExpressions:
+            - key: app
+              operator: In
+              values: [kustomize-controller, helm-controller]
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+
+  egress:
+    # 6443: the API port after Cilium translates the kubernetes Service address to a node.
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # Events (Service notification-controller:80 → 9090).
+    - toEndpoints:
+        - matchLabels:
+            app: notification-controller
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    # DNS through Cilium's DNS proxy, which learns the addresses behind the names below.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+          rules:
+            dns:
+              - matchPattern: "*"
+    # This repo, over SSH (gotk-sync.yaml).
+    - toFQDNs:
+        - matchName: github.com
+      toPorts:
+        - ports:
+            - port: "22"
+              protocol: TCP
+    # Chart sources; a new HelmRepository or OCIRepository host goes here.
+    - toFQDNs:
+        - matchName: helm.cilium.io      # cilium
+        - matchName: traefik.github.io   # traefik
+        - matchName: quay.io             # cert-manager (OCI) ...
+        - matchPattern: "*.quay.io"      # ... whose layers redirect to cdn01.quay.io and its kin
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+---
+# kustomize-controller and helm-controller apply what source-controller fetched.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: appliers
+  namespace: flux-system
+spec:
+  endpointSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [kustomize-controller, helm-controller]
+
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app: source-controller
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            app: notification-controller
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+---
+# notification-controller collects the other controllers' events. No alert providers and no
+# webhook receivers yet, so nothing leaves the cluster and nothing reaches port 9292.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: notification-controller
+  namespace: flux-system
+spec:
+  endpointSelector:
+    matchLabels:
+      app: notification-controller
+
+  ingress:
+    - fromEndpoints:
+        - matchExpressions:
+            - key: app
+              operator: In
+              values: [source-controller, kustomize-controller, helm-controller]
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP

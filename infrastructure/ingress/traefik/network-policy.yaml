@@ -1,0 +1,47 @@
+# The Gatekeeper's wall, on top of the cluster-wide default deny
+# (infrastructure/networking/policies/default-deny.yaml). Ports are Traefik's inner ports:
+# Cilium checks policy after it translates the gate's address to the pod.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: traefik
+  namespace: traefik
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: traefik
+
+  ingress:
+    # The Public Gate (.200): anyone outside the cluster. DSR keeps their real address.
+    - fromEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "8000"   # web
+              protocol: TCP
+            - port: "8443"   # websecure
+              protocol: TCP
+    # The Postern (.201): the VPN only. The admin-allowlist Middleware checks the same range again.
+    - fromCIDR:
+        - 192.168.113.0/24
+      toPorts:
+        - ports:
+            - port: "8001"   # admin
+              protocol: TCP
+
+  egress:
+    # Watches Gateways, routes and Services. 6443: the API port after Cilium translates the
+    # kubernetes Service address to a node.
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # The roads behind the gates: pods in namespaces flying a gateway-access banner. Each app's
+    # own policy opens just its port to Traefik (README: Walls Between the Halls).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.cilium.k8s.namespace.labels.gateway-access: public
+        - matchLabels:
+            k8s:io.cilium.k8s.namespace.labels.gateway-access: admin

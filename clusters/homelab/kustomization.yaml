@@ -5,6 +5,7 @@ resources:
   - flux-system
   - cilium.yaml
   - cilium-config.yaml
+  - network-policies.yaml
   - gateway-api.yaml
   - traefik.yaml
   - traefik-config.yaml

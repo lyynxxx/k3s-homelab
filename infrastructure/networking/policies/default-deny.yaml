@@ -1,0 +1,33 @@
+# The floor of every wall (README: Walls Between the Halls): every pod in every namespace,
+# present and future, drops all traffic in both directions except DNS lookups at CoreDNS.
+# Everything else a pod needs comes from a policy that names it, next to its manifests.
+#
+# Not covered, on purpose:
+# - Cilium itself (agent, envoy, operator) runs on the host network, not as pods Cilium polices.
+# - The local node always reaches its own pods (Cilium's default), so kubelet probes keep working.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  description: Drop all pod traffic by default; allow only DNS lookups at CoreDNS.
+
+  # Every pod: only pods carry a namespace label (the host and health endpoints don't).
+  endpointSelector:
+    matchExpressions:
+      - key: k8s:io.kubernetes.pod.namespace
+        operator: Exists
+
+  # An empty rule allows nothing but turns on default deny for incoming traffic.
+  ingress:
+    - {}
+
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY

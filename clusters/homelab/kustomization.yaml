@@ -10,3 +10,4 @@ resources:
   - traefik-config.yaml
   - cert-manager.yaml
   - cert-manager-issuers.yaml
+  - storage.yaml

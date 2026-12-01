@@ -65,11 +65,11 @@
 
   "network": {
     "connections": [
-      // NIC1, LAN (br-ext). ens3 is its name on these VMs; the L2 announcement
-      // policy (infrastructure/networking/cilium/) matches the same name.
+      // NIC1, LAN (br-ext). Bound by the MAC set when the VM is created. The kernel names it
+      // ens3, which the L2 announcement policy (infrastructure/networking/cilium/) matches.
       {
-        "id": "ens3-static",
-        "interface": "ens3",
+        "id": "lan",
+        "macAddress": "52:54:00:1e:1d:d2",
         "method4": "manual",
         "method6": "disabled",
         "addresses": ["192.168.69.22/24"],

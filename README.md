@@ -169,7 +169,15 @@ cert-manager ──► cert-manager-issuers ──► (apps)
 
 The full ritual, from bare metal to a living realm. The repo is public, so nodes fetch every file straight from `https://raw.githubusercontent.com/lyynxxx/k3s-homelab/main/<path>`; below, `$RAW` stands for that prefix.
 
-**1. Forge the vessels.** Each VM gets two NICs: NIC1 on the LAN bridge (`br-ext`), NIC2 on the storage bridge (`br-strg`) with MAC `52:54:00:15:15:20` (node1), `…:21` (node2) or `…:22` (node3). The profile binds the storage address to that MAC, because the second NIC's kernel name depends on its PCI slot. Boot each VM's openSUSE Leap 16 installer with `inst.auto=$RAW/bootstrap/1_opensuse/k3s1.jsonnet` (`k3s2`, `k3s3` for the brothers). The profile wipes `/dev/vda` first, so a reinstall over an old disk starts clean.
+**1. Forge the vessels.** Each VM gets two virtio NICs, created with these MACs. The profiles bind each address to its MAC, so the MACs must match:
+
+| VM | NIC1: LAN, `br-ext` | NIC2: storage, `br-strg` |
+|---|---|---|
+| node1 | `52:54:00:1e:1d:d0` → `192.168.69.20` | `52:54:00:15:15:20` → `10.15.15.20` |
+| node2 | `52:54:00:1e:1d:d1` → `192.168.69.21` | `52:54:00:15:15:21` → `10.15.15.21` |
+| node3 | `52:54:00:1e:1d:d2` → `192.168.69.22` | `52:54:00:15:15:22` → `10.15.15.22` |
+
+NIC1 must come up as `ens3`: the L2 announcement policy matches that name. Boot each VM's openSUSE Leap 16 installer with `inst.auto=$RAW/bootstrap/1_opensuse/k3s1.jsonnet` (`k3s2`, `k3s3` for the brothers). The profile wipes `/dev/vda` first, so a reinstall over an old disk starts clean.
 
 **2. Light the first flame.** The join token is forged once in the cluster's life, on your workstation with `openssl rand -hex 32`, and kept in your password manager. On node1, copy `bootstrap/2_k3s/config-init.yaml` to `/etc/rancher/k3s/config.yaml`, write the token file, and install the pinned k3s:
 

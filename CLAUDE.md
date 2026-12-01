@@ -36,7 +36,8 @@ After it: check `flux get ks` all Ready, .200/.201, the DSR and allowlist tests 
 
 Next, storage (decided: static iSCSI PVs, zvols managed by hand on the host):
 - Host hyve00 (openSUSE 16): br-ext 192.168.69.1, br-strg 10.15.15.1. ZFS parent `issd/k3s-iscsi`.
-- iSCSI runs on the storage bridge (decided): node NIC2 at 10.15.15.20-22, bound by MAC 52:54:00:15:15:20-22 in the profiles.
+- Profiles bind both NICs by MAC: NIC1 LAN 52:54:00:1e:1d:d0/d1/d2 (kernel name must stay ens3 for the L2 policy),
+  NIC2 storage 52:54:00:15:15:20/21/22 at 10.15.15.20-22. iSCSI runs on the storage bridge (decided).
   Portal = 10.15.15.1:3260; host firewall: 3260 only from 10.15.15.20-22.
 - Existing zvol `pg18-infra` (30G) as target `iqn.2026-05.zfs.over.iscsi:k3s.pg18-infra`. It was wide open (gen-acls, no-auth, 0.0.0.0).
   Lockdown: ACL for cluster initiator `iqn.2026-05.zfs.over.iscsi:k3s-cluster`, CHAP user `k3s`, portal moved to 10.15.15.1. Not confirmed applied.

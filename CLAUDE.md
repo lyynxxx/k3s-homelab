@@ -39,6 +39,11 @@ Done and verified on the live cluster:
   (xfs, SELinux-labelled). README "Carving a Crypt" = the add-a-volume procedure.
 - PostgreSQL 18.7 StatefulSet (`apps/postgres/`, Flux ks `postgres` after `storage`) at postgres.postgres.svc:5432;
   uid 999, superuser password sealed, `--auth-host=scram-sha-256` (127.0.0.1 too). No app databases or roles yet.
+- Walls (README: Walls Between the Halls), enforced since e4e53eb: Cilium default deny for every pod, same namespace too;
+  flows per component in its `network-policy.yaml`, kube-system/flux-system in `infrastructure/networking/policies/` (ks
+  `network-policies`); internet only to named hosts (toFQDNs); Flux's bundled NetworkPolicies deleted by patch; postgres
+  open to namespaces labelled `postgres-access: "true"`. Dry run first (all verdicts recorded, nothing would drop);
+  enforced, a scratch pod gets DNS and nothing else.
 
 Storage facts:
 - Host hyve00 (openSUSE 16): br-ext 192.168.69.1, br-strg 10.15.15.1, ZFS parent `issd/k3s-iscsi`, portal 10.15.15.1:3260.
@@ -53,14 +58,9 @@ Storage facts:
 pg18-infra was not blank: it held an old Alpine PostgreSQL 18 cluster (uid 70, Apr–Sep 2026) that `wipefs` on hyve00 did
 not report; wiped on the user's decision. Why wipefs missed it is open (user to re-run it). README now says: peek from a pod.
 
-In progress, branch `feat/network-policies`: Cilium default deny for every pod, incl. same-namespace traffic and
-kube-system/flux-system; internet only to named hosts (toFQDNs) for source-controller and the cert-manager controller;
-Flux's bundled NetworkPolicies deleted by patch; postgres open to namespaces labelled `postgres-access: "true"`.
-Rollout: (1) push `policyAuditMode: true` alone, (2) push the policies, read `hubble observe --verdict AUDIT` on all
-three agents while exercising Flux, a staging cert, kubectl top, both gates, (3) set it false. Checked on node1: every pod
-label the policies select, metrics-server on 10250, CoreDNS upstream = pfSense. Unverified: DNS proxy learning FQDNs next to the baseline's plain DNS rule.
-
-Next: Vaultwarden, the first app: its own database and role in the shared PostgreSQL, the first HTTPS listener (see Later).
+Next: Vaultwarden, the first app: its own database and role in the shared PostgreSQL, the first HTTPS listener (see Later),
+namespace labels `gateway-access` + `postgres-access` and its own `network-policy.yaml` (README template); any internet it
+needs (icons, push relay, SMTP) goes in as toFQDNs.
 
 Open questions for the user:
 - Vaultwarden host: `vaul.angelhost.eu` or `vault.`? Redmine: `rm.angelhost.eu`; old version and DB?

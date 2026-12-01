@@ -548,7 +548,7 @@ Deeds done:
 
 Deeds ahead:
 
-- [ ] The Walls Between the Halls: default deny for every pod, proven in audit mode, then enforced
+- [x] The Walls Between the Halls: default deny for every pod. First a dry run in audit mode: every walled pod reconnected under a recording of all policy verdicts, and nothing would have been dropped. Then enforced: a scratch pod resolves names and reaches nothing else (PostgreSQL, the API server, a node's SSH, kubelet and etcd, the iSCSI portal, pfSense, the internet), while Flux fetches through its named hosts and cert-manager issues a staging certificate for a fresh name through DigitalOcean
 - [ ] An HTTPS listener on the Public Gate
 
 ---

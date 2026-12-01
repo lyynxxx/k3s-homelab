@@ -53,6 +53,7 @@ The dashboards that command the realm open to the Wardens alone, through a small
 | The Sealed Scrolls | [SOPS](https://github.com/getsops/sops) + [age](https://github.com/FiloSottile/age) | Encrypts secrets so they can live in git. Only you and the cluster hold the key. |
 | The Charter of Gates | [Gateway API](https://gateway-api.sigs.k8s.io) | The Kubernetes standard for describing gates (`Gateway`) and the roads behind them (`HTTPRoute`). |
 | The Gatekeeper | [Traefik](https://traefik.io) | Reverse proxy. Receives traffic at the gates and sends each request down the right road. |
+| The Undercroft | ZFS over iSCSI on `hyve00` (`10.15.15.1`) | Persistent storage. Each volume is a ZFS zvol on the hypervisor, exported as an iSCSI target on the storage bridge only. kubelet logs in with the cluster's one initiator name and a CHAP password, and the volume follows its pod to whichever node runs it. |
 | The Herald | [cert-manager](https://cert-manager.io) | Fetches TLS certificates from the Oracle and renews them before they expire. |
 | The Distant Oracle | [Let's Encrypt](https://letsencrypt.org) | Free certificate authority. Grants a certificate to anyone who proves they own the domain. |
 | The Messengers of Chaos | the internet | Everyone and everything that knocks on ports 80/443. |
@@ -150,6 +151,8 @@ cilium ──► cilium-config ──► traefik ──► traefik-config ──
 gateway-api ────────────────────┘
 
 cert-manager ──► cert-manager-issuers ──► (apps)
+
+storage ──► (apps)
 ```
 
 | Step | What rises | What it waits for |
@@ -161,7 +164,8 @@ cert-manager ──► cert-manager-issuers ──► (apps)
 | `traefik-config` | the Postern's inner guard: the VPN-only allowlist on the admin entrypoint | `traefik`: `Middleware` is Traefik's own type, installed with its chart |
 | `cert-manager` | the Herald | nothing |
 | `cert-manager-issuers` | the roads to the Oracle, staging and production | `cert-manager`: `ClusterIssuer` is cert-manager's own type |
-| apps | the reason the realm exists | gates and certificates |
+| `storage` | the Undercroft's volumes (static iSCSI PersistentVolumes) and the sealed CHAP login kubelet uses for them | nothing: PersistentVolume and Secret are core types |
+| apps | the reason the realm exists | gates, certificates and volumes |
 
 ---
 
@@ -380,7 +384,8 @@ Deeds ahead:
 │   ├── networking/cilium/    IP pool and L2 policy; release/ holds the Weaver's values and HelmRelease
 │   ├── gateway-api/
 │   ├── ingress/traefik/
-│   └── cert-manager/
+│   ├── cert-manager/
+│   └── storage/              the Undercroft: one PersistentVolume per zvol, plus the sealed CHAP login
 ├── archive/                  the first campaign, kept for reference only
 └── .sops.yaml                which files get sealed, and with which key
 ```

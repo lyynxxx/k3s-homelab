@@ -152,7 +152,7 @@ cilium ──► cilium-config ──► traefik ──► traefik-config ──
    │        gateway-api ────────┘
    │
    ├──► network-policies
-   ├──► cert-manager ──► cert-manager-issuers ──► (apps)
+   ├──► cert-manager ──► cert-manager-issuers ──► traefik-config (above)
    └──► postgres ──► (apps)
            ▲
 storage ───┘
@@ -165,7 +165,7 @@ storage ───┘
 | `network-policies` | the floor of the [Walls Between the Halls](#walls-between-the-halls): default deny for every pod, plus the walls of `kube-system` and `flux-system` | `cilium`: network policies are Cilium's own type |
 | `gateway-api` | the Charter: Gateway API CRDs v1.6.1 | nothing |
 | `traefik` | the Gatekeeper, both gates and its walls | `gateway-api` for the Charter, `cilium-config` for its IPs |
-| `traefik-config` | the Postern's inner guard: the VPN-only allowlist on the admin entrypoint | `traefik`: `Middleware` is Traefik's own type, installed with its chart |
+| `traefik-config` | the Postern's inner guard (the VPN-only allowlist on the admin entrypoint) and the certificates of the Public Gate's HTTPS listeners | `traefik`: `Middleware` is Traefik's own type, installed with its chart; `cert-manager-issuers` for the certificates. Kept apart from `traefik`, so a slow certificate never holds up the Gatekeeper |
 | `cert-manager` | the Herald and its walls | `cilium`: its network policy is a Cilium type |
 | `cert-manager-issuers` | the roads to the Oracle, staging and production | `cert-manager`: `ClusterIssuer` is cert-manager's own type |
 | `storage` | the Undercroft's volumes (static iSCSI PersistentVolumes) and the sealed CHAP login kubelet uses for them | nothing: PersistentVolume and Secret are core types |
@@ -280,6 +280,8 @@ The reasons behind each choice, for the day you doubt them.
 **The Charter of Gates instead of Ingress.** Gateway API is the newer Kubernetes standard, and it lets the gate's owner decide who may build roads to it. A namespace must fly the banner `gateway-access: public` (or `admin`) before its HTTPRoutes can attach to the gate.
 
 **One Gatekeeper, two gates.** Traefik runs 2 or 3 soldiers spread across the nodes, behind two Services. `.200` exposes the public entrypoints and nothing else; `.201` exposes the admin entrypoint and nothing else. A Messenger at `.200` can't reach a dashboard even with a forged hostname, because `.200` has no door to the admin entrypoint.
+
+**The Public Gate speaks only HTTPS.** Its plain-HTTP listener accepts routes from Traefik's own namespace alone, and the one route there answers every request with a redirect to HTTPS. Each app gets its own HTTPS listener and certificate: Traefik rejects a whole listener when any certificate on it fails, so a broken certificate darkens one app, never all of them.
 
 **DNS-01 for the Postern.** The Oracle grants a certificate after you prove you own the domain. With HTTP-01 the Oracle visits your site over the internet, and the Postern at `.201` stays unreachable by design. With DNS-01 you prove ownership by writing a TXT record through your DNS provider's API. It works for hidden hosts and wildcards alike.
 

@@ -6,5 +6,6 @@ resources:
   - helmrepository.yaml
   - helmrelease.yaml
   - public-gateway.yaml
+  - https-redirect.yaml
   - admin-gateway.yaml
   - network-policy.yaml

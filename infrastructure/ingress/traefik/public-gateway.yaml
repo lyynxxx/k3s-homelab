@@ -1,3 +1,7 @@
+# The Public Gate (.200). Plain HTTP only redirects to HTTPS (https-redirect.yaml); apps attach
+# their routes to their own HTTPS listener. One listener per app: Traefik invalidates a whole
+# listener when any of its certificates fails, so one broken certificate takes down one app only.
+# Ports are Traefik's inner ones (README: The Laws of the Realm, 7).
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -7,9 +11,27 @@ spec:
   gatewayClassName: traefik
 
   listeners:
+    # Only routes from this namespace, which means only the redirect: no app is ever served over HTTP.
     - name: http
       protocol: HTTP
       port: 8000
+
+      allowedRoutes:
+        namespaces:
+          from: Same
+        kinds:
+          - kind: HTTPRoute
+
+    # Vaultwarden. Certificate: config/certificates.yaml.
+    - name: vault
+      protocol: HTTPS
+      port: 8443
+      hostname: vault.angelhost.eu
+
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: vault-angelhost-eu-tls
 
       allowedRoutes:
         namespaces:

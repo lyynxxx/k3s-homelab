@@ -1,0 +1,16 @@
+# Certificates for the Public Gate's HTTPS listeners (../public-gateway.yaml), one per listener.
+# The Secrets live here because a Gateway reads its certificates from its own namespace.
+# A new certificate asks letsencrypt-staging first, then letsencrypt-production
+# (README: The Laws of the Realm, 4).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vault-angelhost-eu
+  namespace: traefik
+spec:
+  secretName: vault-angelhost-eu-tls
+  dnsNames:
+    - vault.angelhost.eu
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt-staging

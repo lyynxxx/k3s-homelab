@@ -37,16 +37,19 @@ Next, storage (decided: static iSCSI PVs, zvols managed by hand on the host):
 - Host hyve00 (openSUSE 16): br-ext 192.168.69.1, br-strg 10.15.15.1. ZFS parent `issd/k3s-iscsi`.
 - Profiles bind both NICs by MAC: NIC1 LAN 52:54:00:1e:1d:d0/d1/d2 (kernel name must stay ens3 for the L2 policy),
   NIC2 storage 52:54:00:15:15:20/21/22 at 10.15.15.20-22. iSCSI runs on the storage bridge (decided).
-  Portal = 10.15.15.1:3260; host firewall: 3260 only from 10.15.15.20-22.
-- Existing zvol `pg18-infra` (30G) as target `iqn.2026-05.zfs.over.iscsi:k3s.pg18-infra`. It was wide open (gen-acls, no-auth, 0.0.0.0).
-  Lockdown: ACL for cluster initiator `iqn.2026-05.zfs.over.iscsi:k3s-cluster`, CHAP user `k3s`, portal moved to 10.15.15.1. Not confirmed applied.
+  Portal = 10.15.15.1:3260. Host firewall = static nftables `/etc/sysconfig/nftables.conf` (no firewalld):
+  3260 accepted only on `iifname "br-strg"` from 10.15.15.20-22 (applied; the open/closed TCP check from a node is unconfirmed).
+- Zvol `pg18-infra` (30G, contents disposable: format xfs) as target `iqn.2026-05.zfs.over.iscsi:k3s.pg18-infra`.
+  Lockdown applied (confirmed by `targetcli ls`): no gen-acls, one ACL for the cluster initiator
+  `iqn.2026-05.zfs.over.iscsi:k3s-cluster` with 1-way CHAP user `k3s` (password in the user's password manager), portal 10.15.15.1:3260 only.
+  After the next host reboot, check the portal came back (targetcli may restore before br-strg has its IP).
+- One shared PostgreSQL 18 on `pg18-infra` for Vaultwarden and Redmine (decided).
+- k3s keeps `local-path` as the default StorageClass, so static PVs/PVCs need an explicit matching `storageClassName`.
 - PVs set `initiatorName` to that cluster IQN (kubelet clones an iface per volume), `secretRef` with an explicit namespace,
   keys `node.session.auth.username/password`, xfs, Retain, `claimRef` pre-bound.
 - Then: seal the CHAP Secret, `infrastructure/storage/` + its Flux Kustomization, a test pod that moves nodes, and a README "add a volume" procedure.
 
 Open questions for the user:
-- Host firewall state (`firewall-cmd --state`): restrict 3260 to 10.15.15.20-22
-- `pg18-infra`: contents disposable? one shared PostgreSQL 18 for both apps?
 - Vaultwarden host: `vaul.angelhost.eu` or `vault.`? Redmine: `rm.angelhost.eu`; old version and DB?
 
 Later: Vaultwarden brings the first HTTPS listener (cert-manager `config.gatewayAPI.enabled`, Gateway annotation staging-first,

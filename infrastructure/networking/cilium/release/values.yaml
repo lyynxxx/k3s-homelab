@@ -33,10 +33,10 @@ k8sServicePort: "6444"
 l2announcements:
   enabled: true
 
-# Network policy dry run: Cilium drops nothing and logs every flow a policy would drop as
-# verdict AUDIT (README: Walls Between the Halls). Temporary: set to false once the logs stay
-# clean, and the policies take effect.
-policyAuditMode: true
+# Network policy dry run. false: the policies drop what they don't allow. true: Cilium drops
+# nothing and logs every flow a policy would drop as verdict AUDIT, for checking a large change
+# to the walls before it bites (README: Walls Between the Halls).
+policyAuditMode: false
 
 # Restart the agents and operator when this config changes, so changes from git take effect.
 rollOutCiliumPods: true

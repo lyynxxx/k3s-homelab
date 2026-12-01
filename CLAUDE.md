@@ -32,22 +32,22 @@ Done and verified on the live cluster:
 - `open-iscsi` back in the profiles (`iscsid` enabled at first boot)
 - Trial by Fire passed: all three nodes rebuilt from the README alone; every Flux layer Ready; gate, DSR and
   allowlist tests passed again; both NICs bound by MAC (ens3 LAN, storage 10.15.15.2x reaches 10.15.15.1); iscsid active
+- Storage layer: static iSCSI PV `pg18-infra` (30G zvol) bound to `postgres/pg18-infra`; written on node1, read back on node2
+  (xfs, SELinux-labelled). README "Carving a Crypt" = the add-a-volume procedure.
 
-Next, storage (decided: static iSCSI PVs, zvols managed by hand on the host):
-- Host hyve00 (openSUSE 16): br-ext 192.168.69.1, br-strg 10.15.15.1. ZFS parent `issd/k3s-iscsi`.
-- Profiles bind both NICs by MAC: NIC1 LAN 52:54:00:1e:1d:d0/d1/d2 (kernel name must stay ens3 for the L2 policy),
-  NIC2 storage 52:54:00:15:15:20/21/22 at 10.15.15.20-22. iSCSI runs on the storage bridge (decided).
-  Portal = 10.15.15.1:3260. Host firewall = static nftables `/etc/sysconfig/nftables.conf` (no firewalld):
-  3260 accepted only on `iifname "br-strg"` from 10.15.15.20-22 (applied; the open/closed TCP check from a node is unconfirmed).
-- Zvol `pg18-infra` (30G, contents disposable: format xfs) as target `iqn.2026-05.zfs.over.iscsi:k3s.pg18-infra`.
-  Lockdown applied (confirmed by `targetcli ls`): no gen-acls, one ACL for the cluster initiator
-  `iqn.2026-05.zfs.over.iscsi:k3s-cluster` with 1-way CHAP user `k3s` (password in the user's password manager), portal 10.15.15.1:3260 only.
-  After the next host reboot, check the portal came back (targetcli may restore before br-strg has its IP).
-- One shared PostgreSQL 18 on `pg18-infra` for Vaultwarden and Redmine (decided).
-- k3s keeps `local-path` as the default StorageClass, so static PVs/PVCs need an explicit matching `storageClassName`.
-- PVs set `initiatorName` to that cluster IQN (kubelet clones an iface per volume), `secretRef` with an explicit namespace,
-  keys `node.session.auth.username/password`, xfs, Retain, `claimRef` pre-bound.
-- Then: seal the CHAP Secret, `infrastructure/storage/` + its Flux Kustomization, a test pod that moves nodes, and a README "add a volume" procedure.
+Storage facts:
+- Host hyve00 (openSUSE 16): br-ext 192.168.69.1, br-strg 10.15.15.1, ZFS parent `issd/k3s-iscsi`, portal 10.15.15.1:3260.
+  Firewall = static nftables `/etc/sysconfig/nftables.conf` (no firewalld): 3260 only on `iifname "br-strg"` from 10.15.15.20-22.
+- NICs bound by MAC: LAN 52:54:00:1e:1d:d0/d1/d2 (must come up as ens3 for the L2 policy), storage 52:54:00:15:15:20/21/22 = 10.15.15.20-22.
+- One initiator name `iqn.2026-05.zfs.over.iscsi:k3s-cluster` and one CHAP login `k3s` (password manager; sealed as
+  `kube-system/iscsi-chap`) for every target `iqn.2026-05.zfs.over.iscsi:k3s.<zvol>`. kubelet clones an iface per volume.
+- k3s keeps `local-path` as the default StorageClass: static PVs and their PVCs use `storageClassName: ""`.
+- Unconfirmed: `targetcli saveconfig` after the ACL's missing `userid=k3s` was fixed by hand; the portal coming back
+  after a host reboot (targetcli may restore before br-strg has its IP); the LAN-side 3260-closed check from a node.
+
+Next: the shared PostgreSQL 18 for Vaultwarden and Redmine (decided: plain StatefulSet, official image, 1 replica) on PVC
+`postgres/pg18-infra`. Namespace `postgres` and that PVC exist, applied by hand for the storage test: put identical manifests
+in git (RWO, storageClassName "", volumeName pg18-infra, 30Gi) so Flux adopts them. PGDATA in a subdirectory of the mount.
 
 Open questions for the user:
 - Vaultwarden host: `vaul.angelhost.eu` or `vault.`? Redmine: `rm.angelhost.eu`; old version and DB?

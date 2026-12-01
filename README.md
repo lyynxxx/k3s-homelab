@@ -319,6 +319,77 @@ grep -E 'access-token|recipient' infrastructure/cert-manager/issuers/digitalocea
 
 ---
 
+## Carving a Crypt
+
+How an app gets a volume in the Undercroft, with `pg18-infra` as the worked example. Each volume is one ZFS zvol on `hyve00`, exported as its own iSCSI target, plus one PersistentVolume in `infrastructure/storage/`. All volumes share one login: the cluster's initiator name `iqn.2026-05.zfs.over.iscsi:k3s-cluster` and the CHAP user `k3s`, whose password lives in your password manager and, sealed, in `infrastructure/storage/iscsi-chap.sops.yaml`.
+
+`pg18-infra` was carved before this procedure existed, so the first new volume is the first full run of steps 1 and 2. Read the `targetcli ls` output at the end of step 2 carefully.
+
+**1. Carve the zvol.** On `hyve00`, as root. Name it after the app's claim.
+
+```bash
+N=pg18-infra
+zfs create -V 30G "issd/k3s-iscsi/$N"
+```
+
+**2. Export it, locked.** The target admits one initiator name, only with the CHAP login, and only on the storage bridge.
+
+```bash
+T=/iscsi/iqn.2026-05.zfs.over.iscsi:k3s.$N/tpg1
+I=iqn.2026-05.zfs.over.iscsi:k3s-cluster
+
+targetcli set global auto_add_default_portal=false   # once per host: no 0.0.0.0 portal on new targets
+targetcli /backstores/block create name="$N" dev="/dev/zvol/issd/k3s-iscsi/$N"
+targetcli /iscsi create "iqn.2026-05.zfs.over.iscsi:k3s.$N"
+targetcli "$T/luns" create "/backstores/block/$N"
+targetcli "$T/portals" create 10.15.15.1 3260
+targetcli "$T/acls" create "$I"                       # maps lun0 to the cluster's initiator
+targetcli "$T/acls/$I" set auth userid=k3s
+read -rsp 'CHAP password (k3s): ' CHAP; echo         # paste it from the password manager
+targetcli "$T/acls/$I" set auth password="$CHAP"
+printf %s "$CHAP" | sha256sum; unset CHAP
+targetcli "$T" set attribute generate_node_acls=0 authentication=1
+targetcli saveconfig
+targetcli ls "$T"
+```
+
+The tree must show `no-gen-acls, auth per-acl`, one ACL with `1-way auth, Mapped LUNs: 1`, and the single portal `10.15.15.1:3260`.
+
+**3. Prove the login matches.** From the cluster's side, a wrong CHAP login looks exactly like a broken one: the pod hangs in `ContainerCreating` with `iscsiadm: … (24 - iSCSI login failed due to authorization failure)`. Check both halves before any pod tries:
+
+```bash
+targetcli "$T/acls/$I" get auth userid  # on hyve00: userid=k3s
+kubectl -n kube-system get secret iscsi-chap \
+  -o jsonpath='{.data.node\.session\.auth\.password}' | base64 -d | sha256sum   # on node1: same hash as step 2
+```
+
+**4. Raise the PersistentVolume.** Copy `infrastructure/storage/pg18-infra.yaml` to `<name>.yaml`, change the name, size, `iqn` and `claimRef`, and list the file in that folder's `kustomization.yaml`. The app's claim pairs with it like this:
+
+```yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pg18-infra
+  namespace: postgres
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ""        # matches the PV, and keeps k3s's local-path class away
+  volumeName: pg18-infra
+  resources:
+    requests:
+      storage: 30Gi
+```
+
+After the push, `kubectl get pv <name>` shows `Available`, then `Bound` once the claim exists. On first mount kubelet formats the zvol as xfs, but only if the device is blank. Before reusing an old zvol, list its signatures on `hyve00` with `wipefs <device>`, and if it shows any, clear them with `wipefs -a <device>`.
+
+**A Released volume.** Deleting the claim, or the app's whole namespace, leaves the data on the zvol and the PV `Released`. A new claim with the same name won't bind until the PV forgets the old one. This rite hasn't been tested here yet:
+
+```bash
+kubectl patch pv <name> --type json -p '[{"op":"remove","path":"/spec/claimRef/uid"}]'
+```
+
+---
+
 ## The Laws of the Realm
 
 1. **Change the realm through git.** `kubectl edit` is heresy, and Flux reverts it within ten minutes.
@@ -350,6 +421,7 @@ Deeds done:
 - [x] The k3s scrolls as real files: `config-init.yaml` and `config-server.yaml`
 - [x] The Agama profiles and the L2 announcement policy agree on the network interface name (`ens3`)
 - [x] **The Trial by Fire:** all three nodes wiped and the realm raised again from this book alone. Flux brought every layer back Ready; the gates, DSR and the allowlist passed again; each node came up with its storage NIC on `10.15.15.0/24` and `iscsid` running
+- [x] The Undercroft: `pg18-infra`, a 30G zvol on `hyve00` over iSCSI (storage bridge only, one initiator name, CHAP), written on node1 and read back on node2
 
 Deeds ahead:
 

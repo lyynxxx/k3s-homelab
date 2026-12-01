@@ -6,7 +6,8 @@ README.md is the design and the rebuild runbook ("The Rites of Raising"): lore h
 ## Layout
 - `bootstrap/` by hand: Agama profiles `1_opensuse/k3sN.jsonnet`, k3s configs `2_k3s/`
 - `clusters/homelab/` Flux entrypoint, one Flux Kustomization per layer
-- `infrastructure/` cilium (`release/` = HelmRelease + values), gateway-api, ingress/traefik (`config/` = Middleware), cert-manager
+- `infrastructure/` cilium (`release/` = HelmRelease + values), gateway-api, ingress/traefik (`config/` = Middleware), cert-manager, storage
+- `apps/` workloads, one folder and one Flux Kustomization each: postgres (shared PostgreSQL 18); apps `dependsOn` it
 - `archive/` first attempt, reference only, never deployed
 
 ## Run / verify
@@ -34,7 +35,7 @@ Done and verified on the live cluster:
   allowlist tests passed again; both NICs bound by MAC (ens3 LAN, storage 10.15.15.2x reaches 10.15.15.1); iscsid active
 - Storage layer: static iSCSI PV `pg18-infra` (30G zvol) bound to `postgres/pg18-infra`; written on node1, read back on node2
   (xfs, SELinux-labelled). README "Carving a Crypt" = the add-a-volume procedure.
-- PostgreSQL 18.7 StatefulSet (`infrastructure/postgres/`, Flux ks `postgres` after `storage`) at postgres.postgres.svc:5432;
+- PostgreSQL 18.7 StatefulSet (`apps/postgres/`, Flux ks `postgres` after `storage`) at postgres.postgres.svc:5432;
   uid 999, superuser password sealed, `--auth-host=scram-sha-256` (127.0.0.1 too). No app databases or roles yet.
 
 Storage facts:

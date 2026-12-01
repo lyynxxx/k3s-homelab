@@ -10,7 +10,7 @@ spec:
   dependsOn:
     - name: storage
 
-  path: ./infrastructure/postgres
+  path: ./apps/postgres
   prune: true
 
   sourceRef:

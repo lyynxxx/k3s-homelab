@@ -104,7 +104,7 @@ The realm rises in three circles. Each circle stands on the one below it.
 |---|---|---|---|
 | 0. The Foundation | the OS and k3s | your own hands, once per node | `bootstrap/` |
 | 1. The Veins | Cilium | your hands **once**, then Flux forever | `infrastructure/networking/cilium/` |
-| 2. The Keep and all above | Gateway API, Traefik, cert-manager, apps | Flux alone | `clusters/` and `infrastructure/` |
+| 2. The Keep and all above | Gateway API, Traefik, cert-manager, storage; then the Scriptorium and the apps | Flux alone | `clusters/`, `infrastructure/` and `apps/` |
 
 ### The Riddle of the Veins
 
@@ -467,7 +467,7 @@ Deeds ahead:
 | Gateway API | `v1.6.1` | `infrastructure/gateway-api/` |
 | Traefik chart | `41.6.0` | `infrastructure/ingress/traefik/helmrelease.yaml` |
 | cert-manager | `v1.21.2` | `infrastructure/cert-manager/controller/repository.yaml` |
-| PostgreSQL | `18.7` (image `postgres:18.7-trixie`) | `infrastructure/postgres/statefulset.yaml` |
+| PostgreSQL | `18.7` (image `postgres:18.7-trixie`) | `apps/postgres/statefulset.yaml` |
 
 ---
 
@@ -485,8 +485,9 @@ Deeds ahead:
 │   ├── gateway-api/
 │   ├── ingress/traefik/
 │   ├── cert-manager/
-│   ├── postgres/             the Scriptorium: the shared PostgreSQL 18 StatefulSet
 │   └── storage/              the Undercroft: one PersistentVolume per zvol, plus the sealed CHAP login
+├── apps/                     what the realm is for, one folder per app
+│   └── postgres/             the Scriptorium: the shared PostgreSQL 18 StatefulSet
 ├── archive/                  the first campaign, kept for reference only
 └── .sops.yaml                which files get sealed, and with which key
 ```

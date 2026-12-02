@@ -1,0 +1,37 @@
+# Vaultwarden's volume: zvol issd/k3s-iscsi/vaultwarden (10G) on hyve00, exported over iSCSI.
+# Host side: the target's ACL admits only the cluster initiator below, with CHAP user k3s,
+# and the portal listens on the storage bridge only.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: vaultwarden
+spec:
+  capacity:
+    storage: 10Gi
+  accessModes:
+    - ReadWriteOnce
+  volumeMode: Filesystem
+  # Static volume, no provisioner. The empty class keeps k3s's default local-path class
+  # out of the pairing: the PVC must ask for storageClassName "" too.
+  storageClassName: ""
+  # Deleting the claim leaves the PV (and the zvol) alone.
+  persistentVolumeReclaimPolicy: Retain
+
+  # Reserved for the shared PostgreSQL's claim; no other PVC can bind it.
+  claimRef:
+    namespace: vaultwarden
+    name: vaultwarden
+
+  iscsi:
+    targetPortal: 10.15.15.1:3260
+    iqn: iqn.2026-05.zfs.over.iscsi:k3s.vaultwarden
+    lun: 0
+    # kubelet formats the device on first mount only if it is blank.
+    fsType: xfs
+    # The one initiator name the target's ACL admits. kubelet clones an iSCSI interface with this
+    # name for the volume, so the nodes' own initiator names never reach the target.
+    initiatorName: iqn.2026-05.zfs.over.iscsi:k3s-cluster
+    chapAuthSession: true
+    secretRef:
+      name: iscsi-chap
+      namespace: kube-system

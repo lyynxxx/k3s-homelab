@@ -60,17 +60,17 @@ pg18-infra was not blank: it held an old Alpine PostgreSQL 18 cluster (uid 70, A
 not report; wiped on the user's decision. Why wipefs missed it is open (user to re-run it). README now says: peek from a pod.
 
 Vaultwarden (README: Founding a Hall = any app with a DB, Raising Vaultwarden):
-- f3b80a6 HTTPS on the public gate: listener `vault` (8443, vault.angelhost.eu), Certificate in traefik-config (staging),
+- f3b80a6 HTTPS on the public gate: listener `vault` (8443, vault.angelhost.eu), Certificate in traefik-config,
   plain-HTTP listener `from: Same` + one 301 redirect route. One listener per app (Traefik drops a whole listener on a bad cert).
-- 99754e0 + e833999 (live): PV `vaultwarden` (10G zvol, target `k3s.vaultwarden`), Available, reserved for the claim.
-- The app commit (pushed only on the user's OK): Vaultwarden 1.37.5 StatefulSet (uid 1000, read-only root, :8080, settings
-  via *_FILE from the sealed `vaultwarden.sops.yaml`), PVC (10Gi), HTTPRoute with /admin behind a VPN ipAllowList Middleware,
-  CNP (in: Traefik :8080; out: postgres :5432, internet 80/443 minus private ranges), Flux ks after postgres + traefik.
-  Proven with podman before; the seal checked by value lengths only (no private key here): the real proof is the first start.
+- 99754e0 + e833999 (live): PV `vaultwarden` (10G zvol, target `k3s.vaultwarden`), bound by the app's claim.
+- c2b9a3c (live 2026-12-02; it wrote /data, so the iSCSI/CHAP login works): Vaultwarden 1.37.5 StatefulSet (uid 1000, read-only
+  root, :8080, *_FILE settings from the sealed `vaultwarden.sops.yaml`), PVC 10Gi, HTTPRoute with /admin behind a VPN
+  ipAllowList Middleware, CNP (in: Traefik :8080; out: postgres :5432, internet 80/443 minus private ranges).
+- DNS: A record → public IP; pfSense port forwards WAN 80/443 → .200 (no HAProxy: keeps the client IP) and a Resolver host
+  override → .200. User reports it working from inside and outside. Unchecked: tables in the `vaultwarden` DB (vs. SQLite).
 - Decided: vault.angelhost.eu on the public gate, /admin VPN-only; signups closed, invites from /admin; no mail; push via the
   EU relay (sees only IDs/timing); icons fetched by Vaultwarden itself (no third party gets the site list).
-- User's hands left (zvol, ledger, admin hash, push ID/key, sealing done): DNS A record + pfSense host override
-  vault.angelhost.eu → .200; then the step 6 checks, staging → production certificate, first account via /admin invite.
+- User's hands left: check the production certificate (first production issuance here), the first account via /admin invite; no real passwords before the backup.
 
 Next: a backup of the Scriptorium (ZFS snapshots on hyve00 + nightly pg_dump) before real passwords move into Vaultwarden.
 

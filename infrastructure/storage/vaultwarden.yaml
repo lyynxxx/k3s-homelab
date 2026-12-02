@@ -17,7 +17,7 @@ spec:
   # Deleting the claim leaves the PV (and the zvol) alone.
   persistentVolumeReclaimPolicy: Retain
 
-  # Reserved for the shared PostgreSQL's claim; no other PVC can bind it.
+  # Reserved for Vaultwarden's claim; no other PVC can bind it.
   claimRef:
     namespace: vaultwarden
     name: vaultwarden

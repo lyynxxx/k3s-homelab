@@ -1,0 +1,35 @@
+# The road from the Public Gate's vault listener (infrastructure/ingress/traefik/public-gateway.yaml).
+# Everything goes to Vaultwarden; the admin page only from the VPN.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: vaultwarden
+  namespace: vaultwarden
+spec:
+  parentRefs:
+    - name: public
+      namespace: traefik
+      sectionName: vault
+
+  hostnames:
+    - vault.angelhost.eu
+
+  rules:
+    # The longest matching path wins, so /admin and everything below it takes this rule.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /admin
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: admin-allowlist
+      backendRefs:
+        - name: vaultwarden
+          port: 80
+
+    - backendRefs:
+        - name: vaultwarden
+          port: 80

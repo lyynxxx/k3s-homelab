@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: vaultwarden
+    namespace: vaultwarden
+stringData:
+    database-url: ENC[AES256_GCM,data:mBvto5IQ82FH/PsReAW7h/Yz9JucLkKSXRpd3VwauoxKIpkWwjCwHu7m5qHMSLF8nN7zTAH46m3yYAW79SBx3tNfvV4cpijABusPlu6nkL2xhJqgEIx5d9L7FrJJsmHob1+uiT88LeXDaNeGnX/IevxVf7Pm0IXwHlfdcs6uSfk=,iv:hGXTMdwJcpqrfZ8hfJumpe55zkMK+HX7p99v7GCUMbw=,tag:ZLr6/acJKO7z/Derhlqd1Q==,type:str]
+    admin-token: ENC[AES256_GCM,data:3MZl7Be5Wu67AzsQVdVnAF4FgRFt9Rhh8A/TQKeCgvhwaxjTuswpicmfH7WUYvV1gdjrVj2z0BNFuqZW7QtpFb0iwDzRoqtJ/8eg4Iu2ZbAC33/X4fBGag8239w1yD1ExAK2IwokBi2OLRHrzBzzo4LsAZWJcQ==,iv:N/+KdRGjgranUM4okt2JDFqDZUDGaNY/1CWXIzFWvkM=,tag:RVb1i05/RgvgtTMkDBki+Q==,type:str]
+    push-installation-id: ENC[AES256_GCM,data:kK3zH0V8IfV8E4IJsyfCt6W2zaJ+86oF/s3Xf65Jx4raxMVu,iv:niBtAHG/Pb8yUoK7kHP4Ke5kqwM9s0gJJJWbTGa72Xg=,tag:e5azznzxu9VxeRGcmFaydw==,type:str]
+    push-installation-key: ENC[AES256_GCM,data:cjLo/isMe9YY7tfG5o1CQCHtTQQ=,iv:j0aDQvpiVYGT6vftjMfh7Pa8/ZOUXZaD68jA5q24zuU=,tag:b/apvMqJgR00PEuHx4Xaeg==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBSRGUvdFMxakV1WGRzZXBq
+            VUpzZXJPMFZycjlxTkpRbUxZcngvakZQcEQ0ClNSRG1aTm1HUERCYTBBZHZqM3pz
+            REtUOHdxcFZLVDl4TG1DNUxhYTQrL1EKLS0tIDNObzlyVE1KSy9vNW8rUHZHT0N5
+            a1NPcVlENmNKWHl2MHZadjM5bzRuK1kKiGAx9JsQlJuVjOugj9HZpRMaEBQv2IyY
+            urcb7MraQMLXz8yMaYC4uUryG+mbgrFy+YlWWomqqogxjqi2scUTTg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age17hphgxd2rppzy0akwc5zyfhds627gfgykuar59spuc4zppmr94zqq9c4d3
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-02T18:28:02Z"
+    mac: ENC[AES256_GCM,data:jl7h3IWmD3sKl2v1z736XxiMK5wpt8KDoSWAig5PqxFFkfjV9fKuWAmR322y+PWBtS+cP9Lpm7gXsjvbJyXfB25SfG8Lql2bO+muTjvjCs5vAxmFD+13RByGmJDAklccGjwuJKf7FLLxvZ9noY94kD2YpUEcK37zsJUvpXTS4Eg=,iv:w75pKIyXvtAA57c/KfEdKELUywyzxXVdUIx5x2LR/0o=,tag:XFYPRNDpPnMSHvzP/j/nkQ==,type:str]
+    version: 3.13.3

@@ -13,3 +13,4 @@ resources:
   - cert-manager-issuers.yaml
   - storage.yaml
   - postgres.yaml
+  - vaultwarden.yaml

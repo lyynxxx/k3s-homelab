@@ -1,0 +1,13 @@
+# Claims the static iSCSI volume infrastructure/storage/vaultwarden.yaml (README: Carving a Crypt).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vaultwarden
+  namespace: vaultwarden
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ""        # matches the PV, and keeps k3s's local-path class away
+  volumeName: vaultwarden
+  resources:
+    requests:
+      storage: 10Gi

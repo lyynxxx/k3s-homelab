@@ -7,11 +7,11 @@ README.md is the design and the rebuild runbook ("The Rites of Raising"): lore h
 - `bootstrap/` by hand: Agama profiles `1_opensuse/k3sN.jsonnet`, k3s configs `2_k3s/`
 - `clusters/homelab/` Flux entrypoint, one Flux Kustomization per layer
 - `infrastructure/` cilium (`release/` = HelmRelease + values), gateway-api, ingress/traefik (`config/` = Middleware), cert-manager, storage
-- `apps/` workloads, one folder and one Flux Kustomization each: postgres (shared PostgreSQL 18); apps `dependsOn` it
+- `apps/` workloads, one folder and one Flux Kustomization each: postgres (shared PostgreSQL 18), vaultwarden; apps `dependsOn` postgres
 - `archive/` first attempt, reference only, never deployed
 
 ## Run / verify
-This machine (buildvm) has no route to the cluster LAN: the user runs cluster commands on node1 and pastes the output.
+This machine (buildvm, hostname `aicoder`) has no route to the cluster LAN: the user runs cluster commands on node1 and pastes the output.
 - kustomize: `mise exec kustomize@5 -- kustomize build <dir>`
 - Helm render: `podman run --rm --entrypoint sh docker.io/alpine/helm:latest -c 'helm repo add …; helm template …'`
 - Schemas: `podman run --rm ghcr.io/yannh/kubeconform:latest -strict -summary` plus the datreeio CRDs-catalog schema location
@@ -26,7 +26,7 @@ This machine (buildvm) has no route to the cluster LAN: the user runs cluster co
 - Default deny for every pod (README: Walls Between the Halls): each component lists its flows in its own
   `network-policy.yaml`; a new chart host goes into `infrastructure/networking/policies/flux-system.yaml`.
 
-## Status (2026-12-01)
+## Status (2026-12-02)
 Done and verified on the live cluster:
 - Fresh nodes from the trimmed Jsonnet profiles; k3s v1.36.4 with SELinux; Flux v2.10.1 with SOPS (age key `age17hph…`)
 - Cilium 1.20.2 adopted by Flux; native routing + DSR (real client IP proven), API at 127.0.0.1:6444
@@ -38,7 +38,8 @@ Done and verified on the live cluster:
 - Storage layer: static iSCSI PV `pg18-infra` (30G zvol) bound to `postgres/pg18-infra`; written on node1, read back on node2
   (xfs, SELinux-labelled). README "Carving a Crypt" = the add-a-volume procedure.
 - PostgreSQL 18.7 StatefulSet (`apps/postgres/`, Flux ks `postgres` after `storage`) at postgres.postgres.svc:5432;
-  uid 999, superuser password sealed, `--auth-host=scram-sha-256` (127.0.0.1 too). No app databases or roles yet.
+  uid 999, superuser password sealed, `--auth-host=scram-sha-256` (127.0.0.1 too). Ledgers: `vaultwarden` (TCP login proven).
+  `apps/postgres/README.md` = how to add one; passwords via `\password`, never in SQL (a failed statement is logged).
 - Walls (README: Walls Between the Halls), enforced since e4e53eb: Cilium default deny for every pod, same namespace too;
   flows per component in its `network-policy.yaml`, kube-system/flux-system in `infrastructure/networking/policies/` (ks
   `network-policies`); internet only to named hosts (toFQDNs); Flux's bundled NetworkPolicies deleted by patch; postgres
@@ -58,13 +59,21 @@ Storage facts:
 pg18-infra was not blank: it held an old Alpine PostgreSQL 18 cluster (uid 70, Apr–Sep 2026) that `wipefs` on hyve00 did
 not report; wiped on the user's decision. Why wipefs missed it is open (user to re-run it). README now says: peek from a pod.
 
-Next: Vaultwarden, the first app: its own database and role in the shared PostgreSQL, the first HTTPS listener (see Later),
-namespace labels `gateway-access` + `postgres-access` and its own `network-policy.yaml` (README template); any internet it
-needs (icons, push relay, SMTP) goes in as toFQDNs.
+Vaultwarden (README: Founding a Hall = any app with a DB, Raising Vaultwarden):
+- f3b80a6 HTTPS on the public gate: listener `vault` (8443, vault.angelhost.eu), Certificate in traefik-config (staging),
+  plain-HTTP listener `from: Same` + one 301 redirect route. One listener per app (Traefik drops a whole listener on a bad cert).
+- 99754e0 + e833999 (live): PV `vaultwarden` (10G zvol, target `k3s.vaultwarden`), Available, reserved for the claim.
+- The app commit (pushed only on the user's OK): Vaultwarden 1.37.5 StatefulSet (uid 1000, read-only root, :8080, settings
+  via *_FILE from the sealed `vaultwarden.sops.yaml`), PVC (10Gi), HTTPRoute with /admin behind a VPN ipAllowList Middleware,
+  CNP (in: Traefik :8080; out: postgres :5432, internet 80/443 minus private ranges), Flux ks after postgres + traefik.
+  Proven with podman before; the seal checked by value lengths only (no private key here): the real proof is the first start.
+- Decided: vault.angelhost.eu on the public gate, /admin VPN-only; signups closed, invites from /admin; no mail; push via the
+  EU relay (sees only IDs/timing); icons fetched by Vaultwarden itself (no third party gets the site list).
+- User's hands left (zvol, ledger, admin hash, push ID/key, sealing done): DNS A record + pfSense host override
+  vault.angelhost.eu → .200; then the step 6 checks, staging → production certificate, first account via /admin invite.
 
-Open questions for the user:
-- Vaultwarden host: `vaul.angelhost.eu` or `vault.`? Redmine: `rm.angelhost.eu`; old version and DB?
+Next: a backup of the Scriptorium (ZFS snapshots on hyve00 + nightly pg_dump) before real passwords move into Vaultwarden.
 
-Later: Vaultwarden brings the first HTTPS listener (cert-manager `config.gatewayAPI.enabled`, Gateway annotation staging-first,
-one listener per app since Traefik v3.7 has no ListenerSet, web→websecure redirect, README "Adding an app"); the Redmine
-upgrade; admin-gate HTTPS; revoke the bootstrap PAT.
+Open question for the user: Redmine at `rm.angelhost.eu`; its old version and DB?
+
+Later: the Redmine upgrade; admin-gate HTTPS; revoke the bootstrap PAT; SMTP for Vaultwarden if mail features are wanted.

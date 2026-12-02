@@ -1,0 +1,9 @@
+# Two banners (README: Walls Between the Halls): routes may attach to the Public Gate, and the
+# shared PostgreSQL opens its door.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vaultwarden
+  labels:
+    gateway-access: public
+    postgres-access: "true"

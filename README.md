@@ -55,6 +55,7 @@ The dashboards that command the realm open to the Wardens alone, through a small
 | The Gatekeeper | [Traefik](https://traefik.io) | Reverse proxy. Receives traffic at the gates and sends each request down the right road. |
 | The Undercroft | ZFS over iSCSI on `hyve00` (`10.15.15.1`) | Persistent storage. Each volume is a ZFS zvol on the hypervisor, exported as an iSCSI target on the storage bridge only. kubelet logs in with the cluster's one initiator name and a CHAP password, and the volume follows its pod to whichever node runs it. |
 | The Scriptorium | [PostgreSQL](https://www.postgresql.org) 18 (`postgres.postgres.svc:5432`) | The one database server every app writes to, each app with its own database and role. It keeps its records on the Undercroft's `pg18-infra` volume. |
+| The Reliquary | [Vaultwarden](https://github.com/dani-garcia/vaultwarden) (`https://vault.angelhost.eu`) | The password vault behind every Bitwarden app. The vault is encrypted on your devices; the server keeps only ciphertext, in its own ledger in the Scriptorium. |
 | The Herald | [cert-manager](https://cert-manager.io) | Fetches TLS certificates from the Oracle and renews them before they expire. |
 | The Distant Oracle | [Let's Encrypt](https://letsencrypt.org) | Free certificate authority. Grants a certificate to anyone who proves they own the domain. |
 | The Messengers of Chaos | the internet | Everyone and everything that knocks on ports 80/443. |
@@ -153,7 +154,7 @@ cilium ──► cilium-config ──► traefik ──► traefik-config ──
    │
    ├──► network-policies
    ├──► cert-manager ──► cert-manager-issuers ──► traefik-config (above)
-   └──► postgres ──► (apps)
+   └──► postgres ──► vaultwarden (after traefik too)
            ▲
 storage ───┘
 ```
@@ -170,6 +171,7 @@ storage ───┘
 | `cert-manager-issuers` | the roads to the Oracle, staging and production | `cert-manager`: `ClusterIssuer` is cert-manager's own type |
 | `storage` | the Undercroft's volumes (static iSCSI PersistentVolumes) and the sealed CHAP login kubelet uses for them | nothing: PersistentVolume and Secret are core types |
 | `postgres` | the Scriptorium: one PostgreSQL 18 pod, its sealed superuser password, its claim on `pg18-infra` and its wall | `storage`: the claim needs its PersistentVolume; `cilium` for its network policy |
+| `vaultwarden` | the Reliquary: Vaultwarden, its sealed secrets, its claim, its road and its wall | `postgres` for its database (and through it the volume and Cilium); `traefik` for the gate and the `Middleware` type |
 | apps | the reason the realm exists | gates, certificates, volumes and the Scriptorium |
 
 ---
@@ -421,6 +423,129 @@ kubectl patch pv <name> --type json -p '[{"op":"remove","path":"/spec/claimRef/u
 
 ---
 
+## Opening a Ledger
+
+How an app gets its own database and role in the Scriptorium. Each app writes only to its own database, under its own role, and no other role may even connect to it. Done once in the life of the database: both live on `pg18-infra`, so they survive a rebuild of the realm.
+
+The rite lives beside the Scriptorium, every step explained: [`apps/postgres/README.md`](apps/postgres/README.md), *A new app: database and role*. In short, on node1: forge a hex password, create the role and the database, close the database to every other role, then set the password with psql's `\password`. Never inside SQL: a failed `CREATE ROLE … PASSWORD` lands in the server log, password and all.
+
+The app reaches it as `postgresql://<app>:<password>@postgres.postgres.svc:5432/<app>`, from a namespace labelled `postgres-access: "true"` ([Walls Between the Halls](#walls-between-the-halls)). That URL is a secret: seal it ([Sealing a Scroll](#sealing-a-scroll)).
+
+---
+
+## Founding a Hall
+
+How a new app comes to live behind the Public Gate with its own database: a checklist, with Vaultwarden as the template. Copy its files and change the names. Below, `<app>` names everything the app owns (namespace, database, role, volume, Flux layer) and `<host>` is its hostname under `angelhost.eu`. [Raising Vaultwarden](#raising-vaultwarden) shows every step with real values.
+
+**By hand, before git:**
+
+1. *A volume*, only if the app keeps files of its own: [Carving a Crypt](#carving-a-crypt) with `N=<app>`.
+2. *A ledger*: [Opening a Ledger](#opening-a-ledger) with `APP=<app>`.
+3. *A name*: an A record for `<host>` at DigitalOcean, and a pfSense DNS host override `<host> → 192.168.69.200`.
+4. *Sealed secrets*: like step 4 of Raising Vaultwarden. At least `database-url`; an app that wants host, port, user and password as separate settings gets the four as plain settings, and only the password goes into the sealed file.
+
+**In git, one branch:**
+
+| File | Start from | Change |
+|---|---|---|
+| `infrastructure/storage/<app>.yaml`, listed in that folder's `kustomization.yaml` | `vaultwarden.yaml` | name, size, `iqn`, `claimRef` (skip without a volume) |
+| `infrastructure/ingress/traefik/public-gateway.yaml` | the `vault` listener | a new listener: name, `hostname`, `certificateRefs` |
+| `infrastructure/ingress/traefik/config/certificates.yaml` | `vault-angelhost-eu` | a new Certificate: name, `secretName`, `dnsNames`; issuer `letsencrypt-staging` |
+| `apps/<app>/namespace.yaml` | Vaultwarden's | the name; keep both banners |
+| `apps/<app>/<app>.sops.yaml` | step 4 above | sealed, never plain |
+| `apps/<app>/pvc.yaml`, `service.yaml` | Vaultwarden's | names, port |
+| `apps/<app>/statefulset.yaml` | Vaultwarden's | pinned image, settings, port, health checks, user; one pod with a volume is a StatefulSet, without one a Deployment will do |
+| `apps/<app>/httproute.yaml` | Vaultwarden's | `sectionName` (the new listener), hostname; drop the `/admin` rule and `admin-allowlist.yaml` if the app has no admin page |
+| `apps/<app>/network-policy.yaml` | Vaultwarden's | the app's port; keep PostgreSQL; internet only as named hosts, like `infrastructure/cert-manager/controller/network-policy.yaml` (Vaultwarden's open 80/443 exists only for website icons) |
+| `apps/<app>/kustomization.yaml` | Vaultwarden's | the file list |
+| `clusters/homelab/<app>.yaml`, listed in `clusters/homelab/kustomization.yaml` | `vaultwarden.yaml` | name, path; keep `dependsOn` postgres and traefik, and the `decryption` block |
+
+**Check before the push**, on buildvm. The build must succeed, every object must be valid (the sealed Secret's `sops` field is the one expected complaint), and gitleaks must find nothing:
+
+```bash
+mise exec kustomize@5 -- kustomize build apps/<app> \
+  | podman run --rm -i ghcr.io/yannh/kubeconform:latest -strict -summary -schema-location default \
+      -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' -
+git add -A && gitleaks git --staged
+```
+
+**After the push:** the checks of step 6 in Raising Vaultwarden with the new names, then the production certificate (step 7). An app that can't reach something is usually a missing door: [Watching the walls](#watching-the-walls) shows what its wall dropped.
+
+---
+
+## Raising Vaultwarden
+
+The Reliquary: [Vaultwarden](https://github.com/dani-garcia/vaultwarden), a server for the Bitwarden apps, at `https://vault.angelhost.eu`. The vault is encrypted on your devices with your master password, so the server only ever holds ciphertext: in its own database in the Scriptorium, plus attachments, Sends, the icon cache and the key that signs logins on its own `vaultwarden` volume. [Founding a Hall](#founding-a-hall) turns these steps into the pattern for any app.
+
+> *Plain words:* the Public Gate (`.200`) serves Vaultwarden over HTTPS on its own listener and certificate. Signups are closed: accounts come by invitation from the admin page, which answers only the VPN. Its walls let in Traefik alone, and let it out to its database and to the public internet on 80/443, for website icons and Bitwarden's EU push relay.
+
+**Who sees what.** Vaultwarden fetches website icons itself and keeps them for 30 days, so no icon service learns which sites your vault holds; each site sees one request from your home IP. The push relay wakes your phones when the vault changes. It sees random IDs, the kind of change and when, never names, sites or passwords (checked in Vaultwarden's source).
+
+**1. Carve its crypt.** [Carving a Crypt](#carving-a-crypt), steps 1 to 3, with `N=vaultwarden` and `zfs create -V 10G`. The PersistentVolume and the claim are already in git.
+
+**2. Open its ledger.** [Opening a Ledger](#opening-a-ledger), with `APP=vaultwarden`.
+
+**3. Gather the secrets.**
+
+- *The database password* from step 2.
+- *The admin token.* Pick an admin password and keep it in your password manager, then hash it. The cluster only ever sees the hash:
+
+  ```bash
+  podman run --rm -it docker.io/vaultwarden/server:1.37.5 /vaultwarden hash
+  ```
+
+- *The push relay's ID and key.* At [bitwarden.com/host](https://bitwarden.com/host), pick the data region **European Union**, give an email, and copy the Installation ID and Key.
+
+**4. Seal them.** From the repo root, with `sops` (`mise exec sops@3 -- sops …` on buildvm). Nothing touches the disk unsealed. The parentheses make bash read the whole block before it asks anything, so a pasted line can't land in a prompt, and the answers vanish when the block ends:
+
+```bash
+(
+read -rsp 'Database password: ' DB_PW; echo
+read -rsp 'Admin token hash ($argon2id$...): ' ADMIN_HASH; echo
+ADMIN_HASH=${ADMIN_HASH#ADMIN_TOKEN=}; ADMIN_HASH=${ADMIN_HASH//\'/}   # accept the line as `hash` prints it
+read -rp  'Push installation ID: ' PUSH_ID
+read -rsp 'Push installation key: ' PUSH_KEY; echo
+sops encrypt --filename-override apps/vaultwarden/vaultwarden.sops.yaml \
+  > apps/vaultwarden/vaultwarden.sops.yaml <<EOF
+apiVersion: v1
+kind: Secret
+metadata:
+  name: vaultwarden
+  namespace: vaultwarden
+stringData:
+  database-url: "postgresql://vaultwarden:${DB_PW}@postgres.postgres.svc:5432/vaultwarden"
+  admin-token: '${ADMIN_HASH}'
+  push-installation-id: "${PUSH_ID}"
+  push-installation-key: "${PUSH_KEY}"
+EOF
+)
+grep -E 'database-url|admin-token|push-installation|recipient' apps/vaultwarden/vaultwarden.sops.yaml
+```
+
+Every value must read `ENC[AES256_GCM,…]`.
+
+**5. Point the name at the gate.** `vault.angelhost.eu` needs an A record at DigitalOcean for your public IP, which pfSense forwards to `.200`. Inside, give pfSense's DNS resolver a host override `vault.angelhost.eu → 192.168.69.200`: LAN and VPN clients then reach the gate directly, and the admin page sees a VPN client's real `192.168.113.x` address instead of pfSense's.
+
+**6. Raise it.** Push. The certificate comes from `letsencrypt-staging` first ([Law 4](#the-laws-of-the-realm)), so browsers distrust it for now:
+
+```bash
+flux get kustomizations traefik-config vaultwarden        # both Ready
+kubectl -n traefik get certificate vault-angelhost-eu     # READY True
+kubectl -n vaultwarden get pods,pvc                       # Running, Bound
+curl -sI http://vault.angelhost.eu/ | head -3             # 301 to https://vault.angelhost.eu/
+curl -sk https://vault.angelhost.eu/alive                 # a timestamp
+```
+
+**7. The real certificate.** In `infrastructure/ingress/traefik/config/certificates.yaml`, switch the issuer to `letsencrypt-production` and push. cert-manager replaces the certificate within minutes; a browser now trusts `https://vault.angelhost.eu`.
+
+**8. The first account.** From the VPN, open `https://vault.angelhost.eu/admin`, log in with the admin password, and invite your email under *Users*. Then create the account with that email at `https://vault.angelhost.eu`. In every Bitwarden app, choose *self-hosted* and enter the same URL. From outside the VPN, `/admin` answers 403.
+
+Settings belong in `apps/vaultwarden/statefulset.yaml`. The admin page can save settings too, but those land in `/data/config.json` and quietly override git.
+
+**After a rebuild of the realm**, none of this is needed: the volume and the ledger live on `hyve00`, the sealed secrets in git, and Flux raises Vaultwarden again as it is. Steps 1 to 5 are for a Vaultwarden from nothing. Losing only the `vaultwarden` volume costs the attachments, the Sends and the login key, so every device logs in again; the vault itself is in the ledger.
+
+---
+
 ## Walls Between the Halls
 
 Every hall of the realm stands sealed. A pod wakes behind four walls: it may ask CoreDNS for a name, and nothing more. It hears no one, calls no one, and can't see the halls beside it, its own hall included. Every door through a wall is carved on purpose, and the carving sits beside the manifests of the pod it serves.
@@ -441,6 +566,7 @@ The doors carved so far:
 | Traefik | the world on `:8000` and `:8443`; the VPN alone on `:8001` | the API server, pods in namespaces flying a `gateway-access` banner |
 | cert-manager (every part) | the webhook: the API server, `:10250` | the API server; the controller also Let's Encrypt and DigitalOcean's API `:443` and DigitalOcean's nameservers `:53` |
 | PostgreSQL | pods in namespaces labelled `postgres-access: "true"`, `:5432` | nobody |
+| Vaultwarden | Traefik, `:8080` | PostgreSQL `:5432`; the public internet on `:80` and `:443` (website icons, the EU push relay), never a private address |
 
 No pod reaches the nodes (SSH, kubelet, etcd), the LAN, `hyve00`, the storage network or pfSense, unless the table says so. Two things stand outside the walls: Cilium itself, which runs on the host network, and each node's view of its own pods, which Cilium always allows so that kubelet's health probes work. One crack remains: every pod can ask CoreDNS about any name, so it can learn which Services exist, though it can't reach them.
 
@@ -551,7 +677,9 @@ Deeds done:
 Deeds ahead:
 
 - [x] The Walls Between the Halls: default deny for every pod. First a dry run in audit mode: every walled pod reconnected under a recording of all policy verdicts, and nothing would have been dropped. Then enforced: a scratch pod resolves names and reaches nothing else (PostgreSQL, the API server, a node's SSH, kubelet and etcd, the iSCSI portal, pfSense, the internet), while Flux fetches through its named hosts and cert-manager issues a staging certificate for a fresh name through DigitalOcean
-- [ ] An HTTPS listener on the Public Gate
+- [ ] An HTTPS listener on the Public Gate (`vault.angelhost.eu`), plain HTTP redirect-only
+- [ ] The Reliquary: Vaultwarden behind the Public Gate, its admin page VPN-only
+- [ ] A backup of the Scriptorium, before real passwords move into the Reliquary
 
 ---
 
@@ -567,6 +695,7 @@ Deeds ahead:
 | Traefik chart | `41.6.0` | `infrastructure/ingress/traefik/helmrelease.yaml` |
 | cert-manager | `v1.21.2` | `infrastructure/cert-manager/controller/repository.yaml` |
 | PostgreSQL | `18.7` (image `postgres:18.7-trixie`) | `apps/postgres/statefulset.yaml` |
+| Vaultwarden | `1.37.5` (image `vaultwarden/server:1.37.5`) | `apps/vaultwarden/statefulset.yaml` |
 
 ---
 
@@ -587,7 +716,8 @@ Deeds ahead:
 │   ├── cert-manager/
 │   └── storage/              the Undercroft: one PersistentVolume per zvol, plus the sealed CHAP login
 ├── apps/                     what the realm is for, one folder per app
-│   └── postgres/             the Scriptorium: the shared PostgreSQL 18 StatefulSet
+│   ├── postgres/             the Scriptorium: the shared PostgreSQL 18 StatefulSet; its README adds an app's database
+│   └── vaultwarden/          the Reliquary: Vaultwarden, its road from the Public Gate and its wall
 ├── archive/                  the first campaign, kept for reference only
 └── .sops.yaml                which files get sealed, and with which key
 ```

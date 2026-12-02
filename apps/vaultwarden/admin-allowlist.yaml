@@ -1,0 +1,12 @@
+# Vaultwarden's admin page answers the VPN alone; anyone else gets 403 from Traefik before the admin
+# token is even asked for. Matches the connection's source address, which DSR keeps real.
+# A route may only use Middlewares from its own namespace, hence this copy of the admin gate's guard.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: admin-allowlist
+  namespace: vaultwarden
+spec:
+  ipAllowList:
+    sourceRange:
+      - 192.168.113.0/24   # VPN

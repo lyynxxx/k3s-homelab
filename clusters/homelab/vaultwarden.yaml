@@ -1,0 +1,30 @@
+# Vaultwarden. Waits for its database (and, through postgres, its volume and Cilium) and for the
+# Public Gate (and, through traefik, the Gateway API and Middleware types).
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: vaultwarden
+  namespace: flux-system
+spec:
+  interval: 10m
+
+  dependsOn:
+    - name: postgres
+    - name: traefik
+
+  path: ./apps/vaultwarden
+  prune: true
+
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+
+  # Decrypts vaultwarden.sops.yaml with the age key in the sops-age Secret.
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+
+  # Waits for the StatefulSet to be ready; the first start creates the tables.
+  wait: true
+  timeout: 5m

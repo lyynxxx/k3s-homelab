@@ -70,10 +70,10 @@ Vaultwarden (README: Founding a Hall = any app with a DB, Raising Vaultwarden):
   override → .200. User reports it working from inside and outside. Unchecked: tables in the `vaultwarden` DB (vs. SQLite).
 - Decided: vault.angelhost.eu on the public gate, /admin VPN-only; signups closed, invites from /admin; no mail; push via the
   EU relay (sees only IDs/timing); icons fetched by Vaultwarden itself (no third party gets the site list).
-- User's hands left: check the production certificate (first production issuance here), the first account via /admin invite; no real passwords before the backup.
+- User's hands left: check the production certificate (first production issuance here), the first account via /admin invite + two-step login; no real passwords before the backup.
 
 Next: a backup of the Scriptorium (ZFS snapshots on hyve00 + nightly pg_dump) before real passwords move into Vaultwarden.
 
 Open question for the user: Redmine at `rm.angelhost.eu`; its old version and DB?
 
-Later: the Redmine upgrade; admin-gate HTTPS; revoke the bootstrap PAT; SMTP for Vaultwarden if mail features are wanted.
+Later: Redmine upgrade; admin-gate HTTPS; revoke the bootstrap PAT; Vaultwarden SMTP if wanted; CrowdSec (NOTES.md 2026-12-02).

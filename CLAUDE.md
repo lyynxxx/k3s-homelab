@@ -67,7 +67,7 @@ Vaultwarden (README: Founding a Hall = any app with a DB, Raising Vaultwarden):
   root, :8080, *_FILE settings from the sealed `vaultwarden.sops.yaml`), PVC 10Gi, HTTPRoute with /admin behind a VPN
   ipAllowList Middleware, CNP (in: Traefik :8080; out: postgres :5432, internet 80/443 minus private ranges).
 - DNS: A record → public IP; pfSense port forwards WAN 80/443 → .200 (no HAProxy: keeps the client IP) and a Resolver host
-  override → .200. User reports it working from inside and outside. Unchecked: tables in the `vaultwarden` DB (vs. SQLite).
+  override → .200. User reports it working from inside and outside. Its tables are in the `vaultwarden` DB (no SQLite).
 - Decided: vault.angelhost.eu on the public gate, /admin VPN-only; signups closed, invites from /admin; no mail; push via the
   EU relay (sees only IDs/timing); icons fetched by Vaultwarden itself (no third party gets the site list).
 - Production cert Ready (2026-12-02). User's: first account via /admin invite + two-step login; no real passwords before backup.

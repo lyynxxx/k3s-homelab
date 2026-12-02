@@ -677,8 +677,8 @@ Deeds done:
 Deeds ahead:
 
 - [x] The Walls Between the Halls: default deny for every pod. First a dry run in audit mode: every walled pod reconnected under a recording of all policy verdicts, and nothing would have been dropped. Then enforced: a scratch pod resolves names and reaches nothing else (PostgreSQL, the API server, a node's SSH, kubelet and etcd, the iSCSI portal, pfSense, the internet), while Flux fetches through its named hosts and cert-manager issues a staging certificate for a fresh name through DigitalOcean
-- [ ] An HTTPS listener on the Public Gate (`vault.angelhost.eu`), plain HTTP redirect-only
-- [ ] The Reliquary: Vaultwarden behind the Public Gate, its admin page VPN-only
+- [x] An HTTPS listener on the Public Gate (`vault.angelhost.eu`), plain HTTP redirect-only, with a Let's Encrypt production certificate through DNS-01 (DigitalOcean took 20 minutes to publish the challenge record; cert-manager waited it out)
+- [x] The Reliquary: Vaultwarden `1.37.5` behind the Public Gate, on its own 10G volume, reached from the internet through pfSense's port forward and from inside through its host override; its admin page VPN-only
 - [ ] A backup of the Scriptorium, before real passwords move into the Reliquary
 
 ---

@@ -94,7 +94,6 @@
   // SELinux as the security module; IPv6 off (the cluster is IPv4-only).
   "bootloader": {
     "timeout": 5,
-    "stopOnBootMenu": false,
     "extraKernelParams": "security=selinux selinux=1 ipv6.disable=1"
   },
 
